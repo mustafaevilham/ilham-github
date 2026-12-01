@@ -1,6 +1,7 @@
 const { createDb, remoteConfigFromEnv } = require('./src/db');
 const { createApp } = require('./src/app');
 const { sweepSignalLoss } = require('./src/anomalyRunner');
+const { runScheduledReports } = require('./src/reportRunner');
 
 const port = Number(process.env.PORT) || 3000;
 const adminUsername = process.env.ADMIN_USERNAME || 'admin';
@@ -34,6 +35,18 @@ const sweepTimer = setInterval(() => {
   }
 }, SWEEP_INTERVAL_MS);
 sweepTimer.unref(); // don't keep the process alive just for the sweep
+
+// Daily per-employee Telegram reports at 14:00 and 23:00 (Asia/Tashkent).
+// The app itself runs around the clock; only report *sending* is scheduled.
+const REPORT_CHECK_INTERVAL_MS = 60 * 1000; // every minute
+const reportTimer = setInterval(() => {
+  try {
+    runScheduledReports(db, new Date());
+  } catch (err) {
+    console.error('scheduled report failed:', err);
+  }
+}, REPORT_CHECK_INTERVAL_MS);
+reportTimer.unref();
 
 app.listen(port, () => {
   console.log(`listening on ${port}`);
