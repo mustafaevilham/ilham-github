@@ -13,9 +13,13 @@ function sendTelegram(message) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ chat_id: chatId, text: message }),
+  }).then((res) => {
+    if (!res.ok) {
+      res.text().then((body) => console.error('Telegram API rejected the message:', res.status, body));
+    }
   }).catch((err) => {
     // Never lose the message: fall back to logging it if Telegram fails.
-    console.error('Telegram notify failed, falling back to log:', err.message);
+    console.error('Telegram notify failed, falling back to log:', err.message, err.cause || '');
     console.log(`[Telegram] ${message}`);
   });
 }
