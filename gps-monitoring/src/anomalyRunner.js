@@ -4,6 +4,14 @@ const {
   detectLongStop,
   detectSignalLoss,
 } = require('./anomaly');
+const { sendTelegram } = require('./telegram');
+
+const ALERT_LABELS = {
+  zone_violation: 'Hudud buzilishi',
+  outside_hours: 'Ish vaqtidan tashqari harakat',
+  long_stop: "Uzoq to'xtash",
+  signal_loss: 'Signal uzilishi',
+};
 
 // Assumes newLocation has ALREADY been inserted into `locations` by the
 // caller. Looks up the previous location itself, so it gives correct
@@ -18,6 +26,9 @@ function runAnomalyChecks(db, employeeId, newLocation) {
       'INSERT INTO alerts (employee_id, type, details, created_at, resolved) VALUES (?, ?, ?, ?, 0)'
     ).run(employeeId, type, details, new Date().toISOString());
     alertTypes.push(type);
+    const employee = db.prepare('SELECT name FROM employees WHERE id = ?').get(employeeId);
+    const label = ALERT_LABELS[type] || type;
+    sendTelegram(`⚠️ ${label}: ${employee ? employee.name : employeeId} — ${details}`);
   };
 
   if (zone) {
@@ -95,14 +106,12 @@ function sweepSignalLoss(db, now = new Date(), tzOffsetMinutes = 300) {
     `).get(r.employee_id, r.last_seen);
     if (existing) continue;
 
+    const details = `Signal uzilishi: oxirgi ma'lumot ${r.last_seen}, hozirgacha javob yo'q`;
     db.prepare(
       'INSERT INTO alerts (employee_id, type, details, created_at, resolved) VALUES (?, ?, ?, ?, 0)'
-    ).run(
-      r.employee_id,
-      'signal_loss',
-      `Signal uzilishi: oxirgi ma'lumot ${r.last_seen}, hozirgacha javob yo'q`,
-      now.toISOString()
-    );
+    ).run(r.employee_id, 'signal_loss', details, now.toISOString());
+    const employee = db.prepare('SELECT name FROM employees WHERE id = ?').get(r.employee_id);
+    sendTelegram(`⚠️ ${ALERT_LABELS.signal_loss}: ${employee ? employee.name : r.employee_id} — ${details}`);
     inserted.push(r.employee_id);
   }
   return inserted;

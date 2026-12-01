@@ -44,6 +44,34 @@ test('GET /consent/:token with pending token renders the admin-editable consent 
   assert.match(res.text, /Assalomu alaykum Jasur \(courier\), test matni\./);
 });
 
+test('POST /consent/:token notifies Telegram with the employee name on first consent', async () => {
+  const { app } = buildAppWithPendingEmployee();
+  const lines = [];
+  const originalLog = console.log;
+  console.log = (line) => lines.push(line);
+  try {
+    await request(app).post('/consent/tok-123');
+  } finally {
+    console.log = originalLog;
+  }
+  assert.ok(lines.some((l) => l.includes('[Telegram]') && l.includes('Jasur')));
+});
+
+test('POST /consent/:token does not re-notify Telegram if consent was already recorded', async () => {
+  const { app, db } = buildAppWithPendingEmployee();
+  db.prepare("UPDATE consents SET status = 'consented', consented_at = ? WHERE token = 'tok-123'")
+    .run(new Date().toISOString());
+  const lines = [];
+  const originalLog = console.log;
+  console.log = (line) => lines.push(line);
+  try {
+    await request(app).post('/consent/tok-123');
+  } finally {
+    console.log = originalLog;
+  }
+  assert.ok(!lines.some((l) => l.includes('[Telegram]')));
+});
+
 test('POST /consent/:token records consent, then GET shows tracking screen', async () => {
   const { app, db } = buildAppWithPendingEmployee();
   const postRes = await request(app).post('/consent/tok-123');

@@ -2,6 +2,7 @@ const express = require('express');
 const { runAnomalyChecks } = require('../anomalyRunner');
 const { trackZoneVisits } = require('../zoneVisits');
 const { getTrackingTitle, getConsentPageText, renderConsentPageText } = require('../settings');
+const { sendTelegram } = require('../telegram');
 
 function employeeRoutes(db) {
   const router = express.Router();
@@ -37,6 +38,8 @@ function employeeRoutes(db) {
     if (consent.status === 'pending') {
       db.prepare('UPDATE consents SET status = ?, consented_at = ? WHERE token = ?')
         .run('consented', new Date().toISOString(), req.params.token);
+      const employee = db.prepare('SELECT name FROM employees WHERE id = ?').get(consent.employee_id);
+      sendTelegram(`✅ Yangi rozilik: ${employee.name} kuzatuvga rozi bo'ldi`);
     }
     return res.redirect(`/consent/${req.params.token}`);
   });
@@ -108,6 +111,8 @@ function employeeRoutes(db) {
     db.prepare(
       'INSERT INTO alerts (employee_id, type, details, created_at, resolved) VALUES (?, ?, ?, ?, 0)'
     ).run(consent.employee_id, 'employee_message', message, new Date().toISOString());
+    const employee = db.prepare('SELECT name FROM employees WHERE id = ?').get(consent.employee_id);
+    sendTelegram(`💬 Xabar — ${employee.name}: ${message}`);
     return res.status(204).end();
   });
 

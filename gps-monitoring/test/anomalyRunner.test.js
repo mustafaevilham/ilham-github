@@ -160,3 +160,22 @@ test('sweepSignalLoss: ignores employees who have not consented', () => {
 
   assert.deepStrictEqual(inserted, []);
 });
+
+test('runAnomalyChecks notifies Telegram when an alert is raised', () => {
+  const db = createDb(':memory:');
+  const employeeId = seedEmployeeWithZone(db);
+  const newLocation = { lat: 41.4, lng: 69.2, recorded_at: new Date().toISOString() };
+  db.prepare(
+    'INSERT INTO locations (employee_id, lat, lng, recorded_at) VALUES (?, ?, ?, ?)'
+  ).run(employeeId, newLocation.lat, newLocation.lng, newLocation.recorded_at);
+
+  const lines = [];
+  const originalLog = console.log;
+  console.log = (line) => lines.push(line);
+  try {
+    runAnomalyChecks(db, employeeId, newLocation);
+  } finally {
+    console.log = originalLog;
+  }
+  assert.ok(lines.some((l) => l.includes('[Telegram]') && l.includes('Test Employee')));
+});

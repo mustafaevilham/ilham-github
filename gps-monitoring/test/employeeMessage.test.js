@@ -92,6 +92,20 @@ test('POST /consent/:token/message stores the message as an alert the admin can 
   assert.strictEqual(row.resolved, 0);
 });
 
+test('POST /consent/:token/message notifies Telegram with the employee name and message', async () => {
+  const { app } = buildAppWithConsentedEmployee();
+  const lines = [];
+  const originalLog = console.log;
+  console.log = (line) => lines.push(line);
+  try {
+    const res = await request(app).post('/consent/tok-msg/message').send({ message: 'Yordam kerak' });
+    assert.strictEqual(res.status, 204);
+  } finally {
+    console.log = originalLog;
+  }
+  assert.ok(lines.some((l) => l.includes('[Telegram]') && l.includes('Jasur') && l.includes('Yordam kerak')));
+});
+
 test('GET /consent/:token/status returns the current consent status as JSON', async () => {
   const { app } = buildAppWithConsentedEmployee();
   const res = await request(app).get('/consent/tok-msg/status');
