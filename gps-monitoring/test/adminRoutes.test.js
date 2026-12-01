@@ -112,3 +112,37 @@ test('POST /admin/employees/:id/stop-tracking reverts consent to pending and log
   const alert = db.prepare("SELECT * FROM alerts WHERE employee_id = ? AND type = 'tracking_stopped_by_admin'").get(employeeId);
   assert.ok(alert);
 });
+
+test('POST /admin/employees/:id/delete removes the employee and all related rows', async () => {
+  const { app, db } = buildAdminApp();
+  const agent = await loginAgent(app);
+  const now = new Date().toISOString();
+  const { lastInsertRowid: employeeId } = db.prepare(
+    'INSERT INTO employees (name, phone, position, created_at) VALUES (?, ?, ?, ?)'
+  ).run('Jasur', '+998901112233', 'courier', now);
+  db.prepare('INSERT INTO consents (employee_id, token, status, consented_at) VALUES (?, ?, ?, ?)')
+    .run(employeeId, 'tok-del', 'consented', now);
+  db.prepare('INSERT INTO locations (employee_id, lat, lng, recorded_at) VALUES (?, ?, ?, ?)')
+    .run(employeeId, 41.3, 69.2, now);
+  db.prepare('INSERT INTO zones (employee_id, center_lat, center_lng, radius_m, work_start, work_end) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(employeeId, 41.3, 69.2, 1000, '09:00', '18:00');
+  db.prepare("INSERT INTO alerts (employee_id, type, details, created_at, resolved) VALUES (?, 'employee_message', 'hi', ?, 0)")
+    .run(employeeId, now);
+  db.prepare('INSERT INTO named_zones (name, center_lat, center_lng, radius_m, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run('Zona', 41.3, 69.2, 500, now);
+  const namedZoneId = db.prepare('SELECT id FROM named_zones').get().id;
+  db.prepare('INSERT INTO zone_visits (employee_id, named_zone_id, entered_at) VALUES (?, ?, ?)')
+    .run(employeeId, namedZoneId, now);
+
+  const res = await agent.post(`/admin/employees/${employeeId}/delete`);
+  assert.strictEqual(res.status, 302);
+
+  assert.strictEqual(db.prepare('SELECT * FROM employees WHERE id = ?').get(employeeId), undefined);
+  assert.strictEqual(db.prepare('SELECT * FROM consents WHERE employee_id = ?').get(employeeId), undefined);
+  assert.strictEqual(db.prepare('SELECT * FROM locations WHERE employee_id = ?').get(employeeId), undefined);
+  assert.strictEqual(db.prepare('SELECT * FROM zones WHERE employee_id = ?').get(employeeId), undefined);
+  assert.strictEqual(db.prepare('SELECT * FROM alerts WHERE employee_id = ?').get(employeeId), undefined);
+  assert.strictEqual(db.prepare('SELECT * FROM zone_visits WHERE employee_id = ?').get(employeeId), undefined);
+  // named_zones is shared, admin-defined data — deleting an employee must not touch it.
+  assert.ok(db.prepare('SELECT * FROM named_zones WHERE id = ?').get(namedZoneId));
+});

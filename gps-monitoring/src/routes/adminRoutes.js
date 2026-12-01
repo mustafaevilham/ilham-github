@@ -257,6 +257,20 @@ function adminRoutes(db, options) {
     res.redirect('/admin');
   });
 
+  // Deletes the employee and every row of theirs across the app (consents,
+  // locations, zone, alerts, zone visits). named_zones is admin-defined
+  // shared data, not per-employee, so it's untouched.
+  router.post('/employees/:id/delete', (req, res) => {
+    const employeeId = Number(req.params.id);
+    db.prepare('DELETE FROM zone_visits WHERE employee_id = ?').run(employeeId);
+    db.prepare('DELETE FROM alerts WHERE employee_id = ?').run(employeeId);
+    db.prepare('DELETE FROM locations WHERE employee_id = ?').run(employeeId);
+    db.prepare('DELETE FROM zones WHERE employee_id = ?').run(employeeId);
+    db.prepare('DELETE FROM consents WHERE employee_id = ?').run(employeeId);
+    db.prepare('DELETE FROM employees WHERE id = ?').run(employeeId);
+    res.redirect('/admin');
+  });
+
   router.post('/employees/:id/zone', (req, res) => {
     const { center_lat, center_lng, radius_m, work_start, work_end } = req.body;
     db.prepare(`

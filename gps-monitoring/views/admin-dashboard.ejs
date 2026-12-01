@@ -58,7 +58,7 @@
     <h2 style="margin-top:2rem">Xodimlar</h2>
     <table>
       <thead>
-        <tr><th>Ism</th><th>Telefon</th><th>Lavozim</th><th>Rozilik</th><th>Havola</th><th>Oxirgi faollik</th><th>Zona</th><th>Kuzatuv</th></tr>
+        <tr><th>Ism</th><th>Telefon</th><th>Lavozim</th><th>Rozilik</th><th>Havola</th><th>Oxirgi faollik</th><th>Zona</th><th>Kuzatuv</th><th></th></tr>
       </thead>
       <tbody>
         <% employees.forEach(function (e) { %>
@@ -91,10 +91,16 @@
                 </form>
               <% } else { %>—<% } %>
             </td>
+            <td>
+              <form method="POST" action="/admin/employees/<%= e.id %>/delete"
+                    onsubmit="return confirm('Rostdan ham <%= e.name %>ni o’chirasizmi? Bu uning barcha ma’lumotlarini (joylashuvlar, rozilik, signallar) butunlay o’chiradi va qaytarib bo’lmaydi.')">
+                <button class="stop-btn" type="submit">O'chirish</button>
+              </form>
+            </td>
           </tr>
         <% }); %>
         <% if (employees.length === 0) { %>
-          <tr><td colspan="8">Hali xodim qo'shilmagan.</td></tr>
+          <tr><td colspan="9">Hali xodim qo'shilmagan.</td></tr>
         <% } %>
       </tbody>
     </table>
