@@ -25,7 +25,7 @@ function addNamedZone(db, name, lat, lng, radius) {
   return lastInsertRowid;
 }
 
-test('reportWindow: 09:00 local (Tashkent, UTC+5) to "now" on the same local calendar day', () => {
+test('reportWindow: 09:00 local (Tashkent, UTC+5) to "now" on the same local calendar day', async () => {
   // 2026-06-15T10:00:00Z = 2026-06-15 15:00 Tashkent time.
   const now = new Date('2026-06-15T10:00:00Z');
   const { start, end } = reportWindow(now);
@@ -33,7 +33,7 @@ test('reportWindow: 09:00 local (Tashkent, UTC+5) to "now" on the same local cal
   assert.strictEqual(end, now.toISOString());
 });
 
-test('buildEmployeeReport: sums a closed zone visit that falls fully inside the window', () => {
+test('buildEmployeeReport: sums a closed zone visit that falls fully inside the window', async () => {
   const db = createDb(':memory:');
   const employeeId = seedConsentedEmployee(db);
   const zoneId = addNamedZone(db, 'Markaz', 41.3, 69.2, 500);
@@ -49,7 +49,7 @@ test('buildEmployeeReport: sums a closed zone visit that falls fully inside the 
   assert.deepStrictEqual(report.zones, [{ name: 'Markaz', minutes: 30 }]);
 });
 
-test('buildEmployeeReport: an open visit (still inside) counts up to the window end', () => {
+test('buildEmployeeReport: an open visit (still inside) counts up to the window end', async () => {
   const db = createDb(':memory:');
   const employeeId = seedConsentedEmployee(db);
   const zoneId = addNamedZone(db, 'Markaz', 41.3, 69.2, 500);
@@ -63,7 +63,7 @@ test('buildEmployeeReport: an open visit (still inside) counts up to the window 
   assert.deepStrictEqual(report.zones, [{ name: 'Markaz', minutes: 15 }]);
 });
 
-test('buildEmployeeReport: a visit entirely before the window does not count', () => {
+test('buildEmployeeReport: a visit entirely before the window does not count', async () => {
   const db = createDb(':memory:');
   const employeeId = seedConsentedEmployee(db);
   const zoneId = addNamedZone(db, 'Markaz', 41.3, 69.2, 500);
@@ -76,7 +76,7 @@ test('buildEmployeeReport: a visit entirely before the window does not count', (
   assert.strictEqual(report.hasActivity, false);
 });
 
-test('buildEmployeeReport: two separate visits to the same zone are summed together', () => {
+test('buildEmployeeReport: two separate visits to the same zone are summed together', async () => {
   const db = createDb(':memory:');
   const employeeId = seedConsentedEmployee(db);
   const zoneId = addNamedZone(db, 'Markaz', 41.3, 69.2, 500);
@@ -90,7 +90,7 @@ test('buildEmployeeReport: two separate visits to the same zone are summed toget
   assert.deepStrictEqual(report.zones, [{ name: 'Markaz', minutes: 30 }]);
 });
 
-test('runScheduledReports: notifies Telegram once at 14:00 local and marks the date as sent', () => {
+test('runScheduledReports: notifies Telegram once at 14:00 local and marks the date as sent', async () => {
   const db = createDb(':memory:');
   seedConsentedEmployee(db);
   const fourteenLocalAsUtc = new Date('2026-06-15T09:00:00.000Z'); // 14:00 Tashkent
@@ -99,7 +99,7 @@ test('runScheduledReports: notifies Telegram once at 14:00 local and marks the d
   const originalLog = console.log;
   console.log = (line) => lines.push(line);
   try {
-    runScheduledReports(db, fourteenLocalAsUtc);
+    await runScheduledReports(db, fourteenLocalAsUtc);
   } finally {
     console.log = originalLog;
   }
@@ -108,18 +108,18 @@ test('runScheduledReports: notifies Telegram once at 14:00 local and marks the d
   assert.strictEqual(getSetting(db, 'last_report_14_date', null), '2026-06-15');
 });
 
-test('runScheduledReports: does not re-send the same slot twice on the same local day', () => {
+test('runScheduledReports: does not re-send the same slot twice on the same local day', async () => {
   const db = createDb(':memory:');
   seedConsentedEmployee(db);
   const fourteenLocalAsUtc = new Date('2026-06-15T09:00:00.000Z');
   const fourteenOhTwo = new Date('2026-06-15T09:02:00.000Z');
 
-  runScheduledReports(db, fourteenLocalAsUtc);
+  await runScheduledReports(db, fourteenLocalAsUtc);
   const lines = [];
   const originalLog = console.log;
   console.log = (line) => lines.push(line);
   try {
-    runScheduledReports(db, fourteenOhTwo);
+    await runScheduledReports(db, fourteenOhTwo);
   } finally {
     console.log = originalLog;
   }
@@ -127,7 +127,7 @@ test('runScheduledReports: does not re-send the same slot twice on the same loca
   assert.strictEqual(lines.length, 0);
 });
 
-test('runScheduledReports: does nothing outside the 14:00/23:00 windows', () => {
+test('runScheduledReports: does nothing outside the 14:00/23:00 windows', async () => {
   const db = createDb(':memory:');
   seedConsentedEmployee(db);
   const noon = new Date('2026-06-15T07:00:00.000Z'); // 12:00 Tashkent
@@ -136,7 +136,7 @@ test('runScheduledReports: does nothing outside the 14:00/23:00 windows', () => 
   const originalLog = console.log;
   console.log = (line) => lines.push(line);
   try {
-    runScheduledReports(db, noon);
+    await runScheduledReports(db, noon);
   } finally {
     console.log = originalLog;
   }
@@ -144,17 +144,17 @@ test('runScheduledReports: does nothing outside the 14:00/23:00 windows', () => 
   assert.strictEqual(lines.length, 0);
 });
 
-test('runScheduledReports: sends the 23:00 slot independently of the 14:00 slot on the same day', () => {
+test('runScheduledReports: sends the 23:00 slot independently of the 14:00 slot on the same day', async () => {
   const db = createDb(':memory:');
   seedConsentedEmployee(db);
-  runScheduledReports(db, new Date('2026-06-15T09:00:00.000Z')); // 14:00
+  await runScheduledReports(db, new Date('2026-06-15T09:00:00.000Z')); // 14:00
   const twentyThree = new Date('2026-06-15T18:00:00.000Z'); // 23:00 Tashkent
 
   const lines = [];
   const originalLog = console.log;
   console.log = (line) => lines.push(line);
   try {
-    runScheduledReports(db, twentyThree);
+    await runScheduledReports(db, twentyThree);
   } finally {
     console.log = originalLog;
   }

@@ -85,7 +85,7 @@ function formatReport(reports, label) {
   return text;
 }
 
-function sendDailyReport(db, now, label) {
+async function sendDailyReport(db, now, label) {
   const { start, end } = reportWindow(now);
   const employees = db.prepare(`
     SELECT e.id FROM employees e
@@ -93,7 +93,7 @@ function sendDailyReport(db, now, label) {
   `).all();
   if (employees.length === 0) return;
   const reports = employees.map((e) => buildEmployeeReport(db, e.id, start, end));
-  sendTelegram(formatReport(reports, label));
+  await sendTelegram(formatReport(reports, label));
 }
 
 const SLOTS = [
@@ -105,16 +105,19 @@ const SLOTS = [
 // slot at most once per local calendar day; a few minutes of tolerance
 // after the hour covers interval-timer drift without needing exact-minute
 // alignment.
-function runScheduledReports(db, now = new Date()) {
+async function runScheduledReports(db, now = new Date()) {
   const local = toLocal(now);
   const dateKey = local.toISOString().slice(0, 10);
   const hour = local.getUTCHours();
-  const minute = local.getUTCMinutes();
 
   for (const slot of SLOTS) {
-    if (hour !== slot.hour || minute >= 5) continue;
+    // "hour >= slot.hour" rather than an exact-minute match: tolerates the
+    // process having been asleep/unreachable right at the scheduled time
+    // (e.g. Render's free tier between requests) by catching up as soon as
+    // it's next awake, instead of missing the slot for the whole day.
+    if (hour < slot.hour) continue;
     if (getSetting(db, slot.settingKey, null) === dateKey) continue;
-    sendDailyReport(db, now, slot.label);
+    await sendDailyReport(db, now, slot.label);
     setSetting(db, slot.settingKey, dateKey);
   }
 }

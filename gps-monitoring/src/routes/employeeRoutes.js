@@ -31,7 +31,7 @@ function employeeRoutes(db) {
   });
 
   // Record consent.
-  router.post('/:token', (req, res) => {
+  router.post('/:token', async (req, res) => {
     const consent = findConsent(req.params.token);
     if (!consent) return res.status(404).send('Topilmadi');
 
@@ -39,13 +39,16 @@ function employeeRoutes(db) {
       db.prepare('UPDATE consents SET status = ?, consented_at = ? WHERE token = ?')
         .run('consented', new Date().toISOString(), req.params.token);
       const employee = db.prepare('SELECT name FROM employees WHERE id = ?').get(consent.employee_id);
-      sendTelegram(`✅ Yangi rozilik: ${employee.name} kuzatuvga rozi bo'ldi`);
+      // Awaited (not fire-and-forget): sent before the response finishes,
+      // since an unawaited call never completes on Render's free tier
+      // once the response is already out.
+      await sendTelegram(`✅ Yangi rozilik: ${employee.name} kuzatuvga rozi bo'ldi`);
     }
     return res.redirect(`/consent/${req.params.token}`);
   });
 
   // Accept a batch of queued locations.
-  router.post('/:token/locations', (req, res) => {
+  router.post('/:token/locations', async (req, res) => {
     const consent = findConsent(req.params.token);
     if (!consent) return res.status(404).send('Topilmadi');
     if (consent.status !== 'consented') return res.status(403).send('Rozilik berilmagan');
@@ -72,7 +75,7 @@ function employeeRoutes(db) {
     for (const p of sorted) {
       insertLocation.run(consent.employee_id, p.lat, p.lng, p.recorded_at);
       const point = { lat: p.lat, lng: p.lng, recorded_at: p.recorded_at };
-      runAnomalyChecks(db, consent.employee_id, point);
+      await runAnomalyChecks(db, consent.employee_id, point);
       trackZoneVisits(db, consent.employee_id, point);
     }
     return res.status(204).end();
@@ -99,7 +102,7 @@ function employeeRoutes(db) {
     return res.render('employee-message', { token: req.params.token });
   });
 
-  router.post('/:token/message', (req, res) => {
+  router.post('/:token/message', async (req, res) => {
     const consent = findConsent(req.params.token);
     if (!consent) return res.status(404).send('Topilmadi');
     if (consent.status !== 'consented') return res.status(403).send('Rozilik berilmagan');
@@ -112,7 +115,7 @@ function employeeRoutes(db) {
       'INSERT INTO alerts (employee_id, type, details, created_at, resolved) VALUES (?, ?, ?, ?, 0)'
     ).run(consent.employee_id, 'employee_message', message, new Date().toISOString());
     const employee = db.prepare('SELECT name FROM employees WHERE id = ?').get(consent.employee_id);
-    sendTelegram(`💬 Xabar — ${employee.name}: ${message}`);
+    await sendTelegram(`💬 Xabar — ${employee.name}: ${message}`);
     return res.status(204).end();
   });
 

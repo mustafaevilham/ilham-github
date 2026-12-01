@@ -17,29 +17,31 @@ const ALERT_LABELS = {
 // caller. Looks up the previous location itself, so it gives correct
 // results whether newLocation is a single live ping or one point from a
 // batch of offline-queued points replayed in timestamp order.
-function runAnomalyChecks(db, employeeId, newLocation) {
+async function runAnomalyChecks(db, employeeId, newLocation) {
   const zone = db.prepare('SELECT * FROM zones WHERE employee_id = ?').get(employeeId);
   const alertTypes = [];
 
-  const insertAlert = (type, details) => {
+  // Awaited (not fire-and-forget) so the caller can hold the HTTP response
+  // open until this completes — see telegram.js for why that matters.
+  const insertAlert = async (type, details) => {
     db.prepare(
       'INSERT INTO alerts (employee_id, type, details, created_at, resolved) VALUES (?, ?, ?, ?, 0)'
     ).run(employeeId, type, details, new Date().toISOString());
     alertTypes.push(type);
     const employee = db.prepare('SELECT name FROM employees WHERE id = ?').get(employeeId);
     const label = ALERT_LABELS[type] || type;
-    sendTelegram(`⚠️ ${label}: ${employee ? employee.name : employeeId} — ${details}`);
+    await sendTelegram(`⚠️ ${label}: ${employee ? employee.name : employeeId} — ${details}`);
   };
 
   if (zone) {
     if (isOutsideZone(newLocation.lat, newLocation.lng, zone)) {
-      insertAlert(
+      await insertAlert(
         'zone_violation',
         `Ruxsat etilgan hududdan tashqarida: ${newLocation.lat}, ${newLocation.lng}`
       );
     }
     if (isOutsideWorkHours(new Date(newLocation.recorded_at), zone)) {
-      insertAlert(
+      await insertAlert(
         'outside_hours',
         `Ish vaqtidan tashqari harakat: ${newLocation.recorded_at}`
       );
@@ -58,7 +60,7 @@ function runAnomalyChecks(db, employeeId, newLocation) {
   const stopOutsideDeclaredZone =
     !zone || isOutsideZone(newLocation.lat, newLocation.lng, zone);
   if (stopOutsideDeclaredZone && detectLongStop(recentPoints)) {
-    insertAlert('long_stop', `Uzoq to'xtash aniqlandi: ${newLocation.recorded_at}`);
+    await insertAlert('long_stop', `Uzoq to'xtash aniqlandi: ${newLocation.recorded_at}`);
   }
 
   // Signal-loss check: gap between this point and the previous stored one.
@@ -67,7 +69,7 @@ function runAnomalyChecks(db, employeeId, newLocation) {
   ).get(employeeId, newLocation.recorded_at);
   if (previous) {
     if (detectSignalLoss(previous.recorded_at, new Date(newLocation.recorded_at))) {
-      insertAlert(
+      await insertAlert(
         'signal_loss',
         `Signal uzilishi: oldingi ${previous.recorded_at}, keyingi ${newLocation.recorded_at}`
       );
@@ -83,7 +85,7 @@ function runAnomalyChecks(db, employeeId, newLocation) {
 // dark never sends another ping, so only a sweep can catch it. Returns the
 // employee ids newly alerted. Deduplicates: it will not raise a second alert
 // for the same silent gap (one already unresolved and newer than last ping).
-function sweepSignalLoss(db, now = new Date(), tzOffsetMinutes = 300) {
+async function sweepSignalLoss(db, now = new Date(), tzOffsetMinutes = 300) {
   const rows = db.prepare(`
     SELECT e.id AS employee_id, z.work_start, z.work_end,
            (SELECT MAX(recorded_at) FROM locations l WHERE l.employee_id = e.id) AS last_seen
@@ -111,7 +113,7 @@ function sweepSignalLoss(db, now = new Date(), tzOffsetMinutes = 300) {
       'INSERT INTO alerts (employee_id, type, details, created_at, resolved) VALUES (?, ?, ?, ?, 0)'
     ).run(r.employee_id, 'signal_loss', details, now.toISOString());
     const employee = db.prepare('SELECT name FROM employees WHERE id = ?').get(r.employee_id);
-    sendTelegram(`⚠️ ${ALERT_LABELS.signal_loss}: ${employee ? employee.name : r.employee_id} — ${details}`);
+    await sendTelegram(`⚠️ ${ALERT_LABELS.signal_loss}: ${employee ? employee.name : r.employee_id} — ${details}`);
     inserted.push(r.employee_id);
   }
   return inserted;

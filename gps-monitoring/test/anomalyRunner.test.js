@@ -14,7 +14,7 @@ function seedEmployeeWithZone(db) {
   return employeeId;
 }
 
-test('runAnomalyChecks: flags a point outside the zone', () => {
+test('runAnomalyChecks: flags a point outside the zone', async () => {
   const db = createDb(':memory:');
   const employeeId = seedEmployeeWithZone(db);
   const newLocation = { lat: 41.4, lng: 69.2, recorded_at: new Date().toISOString() };
@@ -22,7 +22,7 @@ test('runAnomalyChecks: flags a point outside the zone', () => {
     'INSERT INTO locations (employee_id, lat, lng, recorded_at) VALUES (?, ?, ?, ?)'
   ).run(employeeId, newLocation.lat, newLocation.lng, newLocation.recorded_at);
 
-  const types = runAnomalyChecks(db, employeeId, newLocation);
+  const types = await runAnomalyChecks(db, employeeId, newLocation);
 
   assert.ok(types.includes('zone_violation'));
   const row = db.prepare('SELECT * FROM alerts WHERE employee_id = ? AND type = ?')
@@ -31,7 +31,7 @@ test('runAnomalyChecks: flags a point outside the zone', () => {
   assert.strictEqual(row.resolved, 0);
 });
 
-test('runAnomalyChecks: no alerts for a normal in-zone, in-hours, first-ever ping', () => {
+test('runAnomalyChecks: no alerts for a normal in-zone, in-hours, first-ever ping', async () => {
   const db = createDb(':memory:');
   const employeeId = seedEmployeeWithZone(db);
   const newLocation = { lat: 41.3, lng: 69.2, recorded_at: new Date().toISOString() };
@@ -39,7 +39,7 @@ test('runAnomalyChecks: no alerts for a normal in-zone, in-hours, first-ever pin
     'INSERT INTO locations (employee_id, lat, lng, recorded_at) VALUES (?, ?, ?, ?)'
   ).run(employeeId, newLocation.lat, newLocation.lng, newLocation.recorded_at);
 
-  const types = runAnomalyChecks(db, employeeId, newLocation);
+  const types = await runAnomalyChecks(db, employeeId, newLocation);
 
   assert.deepStrictEqual(types, []);
 });
@@ -55,27 +55,27 @@ function insertStationaryRun(db, employeeId, lat, lng) {
   return { lat, lng, recorded_at: new Date(base).toISOString() };
 }
 
-test('runAnomalyChecks: does NOT flag long_stop when the stationary run is inside the employee zone', () => {
+test('runAnomalyChecks: does NOT flag long_stop when the stationary run is inside the employee zone', async () => {
   const db = createDb(':memory:');
   const employeeId = seedEmployeeWithZone(db); // zone center 41.3,69.2 radius 1000
   const last = insertStationaryRun(db, employeeId, 41.3, 69.2); // at zone center
 
-  const types = runAnomalyChecks(db, employeeId, last);
+  const types = await runAnomalyChecks(db, employeeId, last);
 
   assert.ok(!types.includes('long_stop'));
 });
 
-test('runAnomalyChecks: flags long_stop when the stationary run is outside the zone', () => {
+test('runAnomalyChecks: flags long_stop when the stationary run is outside the zone', async () => {
   const db = createDb(':memory:');
   const employeeId = seedEmployeeWithZone(db);
   const last = insertStationaryRun(db, employeeId, 41.5, 69.2); // ~22km north, outside
 
-  const types = runAnomalyChecks(db, employeeId, last);
+  const types = await runAnomalyChecks(db, employeeId, last);
 
   assert.ok(types.includes('long_stop'));
 });
 
-test('runAnomalyChecks: flags signal_loss when the gap since the previous DB row exceeds the threshold', () => {
+test('runAnomalyChecks: flags signal_loss when the gap since the previous DB row exceeds the threshold', async () => {
   const db = createDb(':memory:');
   const employeeId = seedEmployeeWithZone(db);
   const earlier = new Date(Date.now() - 20 * 60 * 1000).toISOString(); // 20 min ago
@@ -88,7 +88,7 @@ test('runAnomalyChecks: flags signal_loss when the gap since the previous DB row
     'INSERT INTO locations (employee_id, lat, lng, recorded_at) VALUES (?, ?, ?, ?)'
   ).run(employeeId, newLocation.lat, newLocation.lng, newLocation.recorded_at);
 
-  const types = runAnomalyChecks(db, employeeId, newLocation);
+  const types = await runAnomalyChecks(db, employeeId, newLocation);
 
   assert.ok(types.includes('signal_loss'));
 });
@@ -111,39 +111,39 @@ function seedConsentedEmployeeWithAlwaysOnZone(db, lastSeenMinutesAgo) {
   return employeeId;
 }
 
-test('sweepSignalLoss: inserts an alert for a consented employee gone dark during work hours', () => {
+test('sweepSignalLoss: inserts an alert for a consented employee gone dark during work hours', async () => {
   const db = createDb(':memory:');
   const employeeId = seedConsentedEmployeeWithAlwaysOnZone(db, 20); // last ping 20 min ago
 
-  const inserted = sweepSignalLoss(db, new Date());
+  const inserted = await sweepSignalLoss(db, new Date());
 
   assert.deepStrictEqual(inserted, [employeeId]);
   const row = db.prepare("SELECT * FROM alerts WHERE employee_id = ? AND type = 'signal_loss'").get(employeeId);
   assert.ok(row);
 });
 
-test('sweepSignalLoss: does not duplicate the alert on a second sweep', () => {
+test('sweepSignalLoss: does not duplicate the alert on a second sweep', async () => {
   const db = createDb(':memory:');
   const employeeId = seedConsentedEmployeeWithAlwaysOnZone(db, 20);
 
-  sweepSignalLoss(db, new Date());
-  const second = sweepSignalLoss(db, new Date());
+  await sweepSignalLoss(db, new Date());
+  const second = await sweepSignalLoss(db, new Date());
 
   assert.deepStrictEqual(second, []);
   const count = db.prepare("SELECT COUNT(*) AS n FROM alerts WHERE employee_id = ? AND type = 'signal_loss'").get(employeeId);
   assert.strictEqual(count.n, 1);
 });
 
-test('sweepSignalLoss: does not alert when the last ping is recent', () => {
+test('sweepSignalLoss: does not alert when the last ping is recent', async () => {
   const db = createDb(':memory:');
   const employeeId = seedConsentedEmployeeWithAlwaysOnZone(db, 3); // 3 min ago, within threshold
 
-  const inserted = sweepSignalLoss(db, new Date());
+  const inserted = await sweepSignalLoss(db, new Date());
 
   assert.deepStrictEqual(inserted, []);
 });
 
-test('sweepSignalLoss: ignores employees who have not consented', () => {
+test('sweepSignalLoss: ignores employees who have not consented', async () => {
   const db = createDb(':memory:');
   const now = new Date().toISOString();
   const { lastInsertRowid: employeeId } = db.prepare(
@@ -156,12 +156,12 @@ test('sweepSignalLoss: ignores employees who have not consented', () => {
   db.prepare('INSERT INTO locations (employee_id, lat, lng, recorded_at) VALUES (?, ?, ?, ?)')
     .run(employeeId, 41.3, 69.2, new Date(Date.now() - 20 * 60000).toISOString());
 
-  const inserted = sweepSignalLoss(db, new Date());
+  const inserted = await sweepSignalLoss(db, new Date());
 
   assert.deepStrictEqual(inserted, []);
 });
 
-test('runAnomalyChecks notifies Telegram when an alert is raised', () => {
+test('runAnomalyChecks notifies Telegram when an alert is raised', async () => {
   const db = createDb(':memory:');
   const employeeId = seedEmployeeWithZone(db);
   const newLocation = { lat: 41.4, lng: 69.2, recorded_at: new Date().toISOString() };
@@ -173,7 +173,7 @@ test('runAnomalyChecks notifies Telegram when an alert is raised', () => {
   const originalLog = console.log;
   console.log = (line) => lines.push(line);
   try {
-    runAnomalyChecks(db, employeeId, newLocation);
+    await runAnomalyChecks(db, employeeId, newLocation);
   } finally {
     console.log = originalLog;
   }

@@ -27,26 +27,24 @@ const app = createApp(db, {
 
 // Proactively detect employees who have gone dark during work hours.
 const SWEEP_INTERVAL_MS = 2 * 60 * 1000; // every 2 minutes
-const sweepTimer = setInterval(() => {
+setInterval(async () => {
   try {
-    sweepSignalLoss(db, new Date());
+    await sweepSignalLoss(db, new Date());
   } catch (err) {
     console.error('signal-loss sweep failed:', err);
   }
 }, SWEEP_INTERVAL_MS);
-sweepTimer.unref(); // don't keep the process alive just for the sweep
 
 // Daily per-employee Telegram reports at 14:00 and 23:00 (Asia/Tashkent).
 // The app itself runs around the clock; only report *sending* is scheduled.
 const REPORT_CHECK_INTERVAL_MS = 60 * 1000; // every minute
-const reportTimer = setInterval(() => {
+setInterval(async () => {
   try {
-    runScheduledReports(db, new Date());
+    await runScheduledReports(db, new Date());
   } catch (err) {
     console.error('scheduled report failed:', err);
   }
 }, REPORT_CHECK_INTERVAL_MS);
-reportTimer.unref();
 
 app.listen(port, () => {
   console.log(`listening on ${port}`);
