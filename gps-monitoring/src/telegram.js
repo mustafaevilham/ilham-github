@@ -13,6 +13,7 @@ function sendTelegram(message) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ chat_id: chatId, text: message }),
+    signal: AbortSignal.timeout(10000),
   }).then((res) => {
     if (!res.ok) {
       res.text().then((body) => console.error('Telegram API rejected the message:', res.status, body));
