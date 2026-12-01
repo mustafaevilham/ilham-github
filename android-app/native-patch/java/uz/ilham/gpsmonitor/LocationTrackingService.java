@@ -234,6 +234,21 @@ public class LocationTrackingService extends Service {
         if (!sending.compareAndSet(false, true)) return;
         ioExecutor.execute(() -> {
             try {
+                // The only way tracking stops once started: the admin revokes
+                // consent server-side, and this check (run every ~30s, the
+                // same cadence as location updates) notices and self-stops —
+                // there is no stop control exposed to the employee. A failed
+                // check (no network) is treated as "unknown", not "stop", so
+                // a flaky connection never silently kills tracking.
+                String status = fetchStatus();
+                if (status != null && !status.equals("consented")) {
+                    mainHandler.post(() -> {
+                        stopForeground(true);
+                        stopSelf();
+                    });
+                    return;
+                }
+
                 JSONArray toSend = readQueue();
                 if (toSend.length() == 0) return;
                 boolean ok = postPoints(toSend);
@@ -267,6 +282,34 @@ public class LocationTrackingService extends Service {
             }
         }
         return remaining;
+    }
+
+    // Returns the server's consent status for this token ("consented",
+    // "pending", ...), or null if the request failed (treated as unknown,
+    // never as a stop signal).
+    private String fetchStatus() {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(BASE_URL + "/consent/" + token + "/status");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(10_000);
+            conn.setReadTimeout(10_000);
+            int code = conn.getResponseCode();
+            if (code != 200) return null;
+            java.io.InputStream in = conn.getInputStream();
+            java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+            byte[] chunk = new byte[256];
+            int n;
+            while ((n = in.read(chunk)) != -1) buf.write(chunk, 0, n);
+            JSONObject json = new JSONObject(buf.toString(StandardCharsets.UTF_8.name()));
+            return json.optString("status", null);
+        } catch (Exception e) {
+            Log.w(TAG, "fetchStatus failed: " + e.getMessage());
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private boolean postPoints(JSONArray points) {

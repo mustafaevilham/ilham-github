@@ -192,6 +192,51 @@ function adminRoutes(db, options) {
     res.redirect('/admin/alerts');
   });
 
+  // --- Named areas (shared, admin-defined; distinct from each employee's
+  // single personal "allowed work zone" below) ---
+  router.get('/areas', (req, res) => {
+    const areas = db.prepare('SELECT * FROM named_zones ORDER BY name ASC').all();
+    res.render('admin-areas', { areas });
+  });
+
+  router.post('/areas', (req, res) => {
+    const { name, center_lat, center_lng, radius_m } = req.body;
+    db.prepare(
+      'INSERT INTO named_zones (name, center_lat, center_lng, radius_m, created_at) VALUES (?, ?, ?, ?, ?)'
+    ).run(name, Number(center_lat), Number(center_lng), Number(radius_m), new Date().toISOString());
+    res.redirect('/admin/areas');
+  });
+
+  router.post('/areas/:id/delete', (req, res) => {
+    db.prepare('DELETE FROM named_zones WHERE id = ?').run(req.params.id);
+    res.redirect('/admin/areas');
+  });
+
+  // --- Statistics: which named areas each employee has visited, and for how long ---
+  router.get('/stats', (req, res) => {
+    const visits = db.prepare(`
+      SELECT v.*, e.name AS employee_name, nz.name AS zone_name
+      FROM zone_visits v
+      JOIN employees e ON e.id = v.employee_id
+      LEFT JOIN named_zones nz ON nz.id = v.named_zone_id
+      ORDER BY v.entered_at DESC
+    `).all();
+    res.render('admin-stats', { visits });
+  });
+
+  // Revokes consent so the next status check the native app makes will stop
+  // it. There is no employee-facing control to stop tracking — this is the
+  // only off switch, and it is admin-only.
+  router.post('/employees/:id/stop-tracking', (req, res) => {
+    const employeeId = Number(req.params.id);
+    db.prepare("UPDATE consents SET status = 'pending', consented_at = NULL WHERE employee_id = ?")
+      .run(employeeId);
+    db.prepare(
+      'INSERT INTO alerts (employee_id, type, details, created_at, resolved) VALUES (?, ?, ?, ?, 0)'
+    ).run(employeeId, 'tracking_stopped_by_admin', "Admin tomonidan kuzatuv to'xtatildi", new Date().toISOString());
+    res.redirect('/admin');
+  });
+
   router.post('/employees/:id/zone', (req, res) => {
     const { center_lat, center_lng, radius_m, work_start, work_end } = req.body;
     db.prepare(`

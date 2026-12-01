@@ -91,3 +91,24 @@ test('POST /admin/employees/:id/zone upserts the zone', async () => {
   assert.strictEqual(zone.radius_m, 1000);
   assert.strictEqual(zone.work_start, '09:00');
 });
+
+test('POST /admin/employees/:id/stop-tracking reverts consent to pending and logs an alert', async () => {
+  const { app, db } = buildAdminApp();
+  const agent = await loginAgent(app);
+  const now = new Date().toISOString();
+  const { lastInsertRowid: employeeId } = db.prepare(
+    'INSERT INTO employees (name, phone, position, created_at) VALUES (?, ?, ?, ?)'
+  ).run('Jasur', '+998901112233', 'courier', now);
+  db.prepare('INSERT INTO consents (employee_id, token, status, consented_at) VALUES (?, ?, ?, ?)')
+    .run(employeeId, 'tok-stop', 'consented', now);
+
+  const res = await agent.post(`/admin/employees/${employeeId}/stop-tracking`);
+  assert.strictEqual(res.status, 302);
+
+  const consent = db.prepare('SELECT * FROM consents WHERE employee_id = ?').get(employeeId);
+  assert.strictEqual(consent.status, 'pending');
+  assert.strictEqual(consent.consented_at, null);
+
+  const alert = db.prepare("SELECT * FROM alerts WHERE employee_id = ? AND type = 'tracking_stopped_by_admin'").get(employeeId);
+  assert.ok(alert);
+});

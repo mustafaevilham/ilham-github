@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}</script>
+  <title>Admin — Statistika</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; }
+    header { background: #1e293b; padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+    header h1 { font-size: 1.1rem; margin: 0; }
+    nav a { color: #93c5fd; text-decoration: none; margin-left: 1rem; }
+    main { padding: 1.5rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { text-align: left; padding: .6rem; border-bottom: 1px solid #334155; }
+    .ongoing { color: #4ade80; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📊 Statistika — hududlarga tashriflar</h1>
+    <nav>
+      <a href="/admin">Xodimlar</a>
+      <a href="/admin/map">Xarita</a>
+      <a href="/admin/alerts">Signallar</a>
+      <a href="/admin/areas">Hududlar</a>
+      <a href="/admin/stats">Statistika</a>
+      <a href="/admin/settings">Sozlamalar</a>
+    </nav>
+  </header>
+  <main>
+    <table>
+      <thead>
+        <tr><th>Xodim</th><th>Hudud</th><th>Kirdi</th><th>Chiqdi</th><th>Davomiyligi</th></tr>
+      </thead>
+      <tbody>
+        <% visits.forEach(function (v) { %>
+          <% var enteredMs = new Date(v.entered_at).getTime();
+             var leftMs = v.left_at ? new Date(v.left_at).getTime() : Date.now();
+             var minutes = Math.round((leftMs - enteredMs) / 60000); %>
+          <tr>
+            <td><%= v.employee_name %></td>
+            <td><%= v.zone_name || "(o'chirilgan hudud)" %></td>
+            <td><%= new Date(v.entered_at).toLocaleString() %></td>
+            <td>
+              <% if (v.left_at) { %>
+                <%= new Date(v.left_at).toLocaleString() %>
+              <% } else { %>
+                <span class="ongoing">hali ichida</span>
+              <% } %>
+            </td>
+            <td><%= minutes %> daqiqa</td>
+          </tr>
+        <% }); %>
+        <% if (visits.length === 0) { %>
+          <tr><td colspan="5">Hali statistika yo'q.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>

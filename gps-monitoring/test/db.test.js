@@ -7,7 +7,10 @@ test('createDb creates all the app tables', () => {
   const tables = db.prepare(
     "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
   ).all().map(r => r.name);
-  assert.deepStrictEqual(tables, ['alerts', 'consents', 'employees', 'locations', 'settings', 'zones']);
+  assert.deepStrictEqual(tables, [
+    'alerts', 'consents', 'employees', 'locations', 'named_zones',
+    'settings', 'zone_visits', 'zones',
+  ]);
 });
 
 const os = require('node:os');

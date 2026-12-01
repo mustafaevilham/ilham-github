@@ -1,5 +1,6 @@
 const express = require('express');
 const { runAnomalyChecks } = require('../anomalyRunner');
+const { trackZoneVisits } = require('../zoneVisits');
 const { getTrackingTitle } = require('../settings');
 
 function employeeRoutes(db) {
@@ -63,11 +64,21 @@ function employeeRoutes(db) {
     );
     for (const p of sorted) {
       insertLocation.run(consent.employee_id, p.lat, p.lng, p.recorded_at);
-      runAnomalyChecks(db, consent.employee_id, {
-        lat: p.lat, lng: p.lng, recorded_at: p.recorded_at,
-      });
+      const point = { lat: p.lat, lng: p.lng, recorded_at: p.recorded_at };
+      runAnomalyChecks(db, consent.employee_id, point);
+      trackZoneVisits(db, consent.employee_id, point);
     }
     return res.status(204).end();
+  });
+
+  // Lightweight status check the native app polls to decide whether it
+  // should keep tracking. This is the ONLY way tracking stops once started —
+  // the app exposes no "stop" control to the employee; only an admin action
+  // that changes this status (e.g. revoking consent) ends it.
+  router.get('/:token/status', (req, res) => {
+    const consent = findConsent(req.params.token);
+    if (!consent) return res.status(404).send('Topilmadi');
+    return res.status(200).json({ status: consent.status });
   });
 
   // A blank message panel the employee reaches by tapping the tracking

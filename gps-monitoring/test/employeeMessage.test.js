@@ -91,3 +91,24 @@ test('POST /consent/:token/message stores the message as an alert the admin can 
   assert.strictEqual(row.details, 'Yordam kerak, mashina buzildi');
   assert.strictEqual(row.resolved, 0);
 });
+
+test('GET /consent/:token/status returns the current consent status as JSON', async () => {
+  const { app } = buildAppWithConsentedEmployee();
+  const res = await request(app).get('/consent/tok-msg/status');
+  assert.strictEqual(res.status, 200);
+  assert.deepStrictEqual(res.body, { status: 'consented' });
+});
+
+test('GET /consent/:token/status with unknown token returns 404', async () => {
+  const { app } = buildAppWithConsentedEmployee();
+  const res = await request(app).get('/consent/does-not-exist/status');
+  assert.strictEqual(res.status, 404);
+});
+
+test('GET /consent/:token/status reflects a status the admin reverted back to pending', async () => {
+  const { app, db, employeeId } = buildAppWithConsentedEmployee();
+  db.prepare("UPDATE consents SET status = 'pending', consented_at = NULL WHERE employee_id = ?").run(employeeId);
+  const res = await request(app).get('/consent/tok-msg/status');
+  assert.strictEqual(res.status, 200);
+  assert.deepStrictEqual(res.body, { status: 'pending' });
+});

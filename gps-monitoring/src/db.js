@@ -54,6 +54,31 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+-- Admin-defined common areas (depot, client site, district, ...), shared
+-- across employees — distinct from each employee's own single "allowed work
+-- zone" in the zones table above.
+CREATE TABLE IF NOT EXISTS named_zones (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  center_lat REAL NOT NULL,
+  center_lng REAL NOT NULL,
+  radius_m REAL NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+-- One row per (employee, named_zone) visit: entered_at is set when a
+-- location point first falls inside the area; left_at is set when a later
+-- point falls outside it again (NULL while the employee is still inside).
+CREATE TABLE IF NOT EXISTS zone_visits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  employee_id INTEGER NOT NULL,
+  named_zone_id INTEGER NOT NULL,
+  entered_at TEXT NOT NULL,
+  left_at TEXT,
+  FOREIGN KEY (employee_id) REFERENCES employees(id),
+  FOREIGN KEY (named_zone_id) REFERENCES named_zones(id)
+);
 `;
 
 // Remote (Turso/libSQL) settings come from the environment. Both variables

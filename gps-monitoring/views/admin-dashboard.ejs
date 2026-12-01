@@ -25,6 +25,7 @@
     .add-btn { margin-top: 1rem; padding: .6rem 1rem; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
     a.zone { color: #93c5fd; }
     input.link { width: 190px; padding: .3rem .4rem; border-radius: 5px; border: 1px solid #334155; background: #0f172a; color: #93c5fd; font-size: .78rem; }
+    .stop-btn { padding: .3rem .6rem; border: 0; border-radius: 6px; background: #7f1d1d; color: #fecaca; font-size: .78rem; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -34,6 +35,8 @@
       <a href="/admin">Xodimlar</a>
       <a href="/admin/map">Xarita</a>
       <a href="/admin/alerts">Signallar</a>
+      <a href="/admin/areas">Hududlar</a>
+      <a href="/admin/stats">Statistika</a>
       <a href="/admin/settings">Sozlamalar</a>
       <form method="POST" action="/admin/logout" style="display:inline">
         <button type="submit">Chiqish</button>
@@ -55,7 +58,7 @@
     <h2 style="margin-top:2rem">Xodimlar</h2>
     <table>
       <thead>
-        <tr><th>Ism</th><th>Telefon</th><th>Lavozim</th><th>Rozilik</th><th>Havola</th><th>Oxirgi faollik</th><th>Zona</th></tr>
+        <tr><th>Ism</th><th>Telefon</th><th>Lavozim</th><th>Rozilik</th><th>Havola</th><th>Oxirgi faollik</th><th>Zona</th><th>Kuzatuv</th></tr>
       </thead>
       <tbody>
         <% employees.forEach(function (e) { %>
@@ -80,10 +83,18 @@
             </td>
             <td><%= e.last_seen ? new Date(e.last_seen).toLocaleString() : '—' %></td>
             <td><a class="zone" href="/admin/employees/<%= e.id %>/zone">Zona sozlash</a></td>
+            <td>
+              <% if (e.consent_status === 'consented') { %>
+                <form method="POST" action="/admin/employees/<%= e.id %>/stop-tracking"
+                      onsubmit="return confirm('Kuzatuvni to’xtatasizmi? Xodim qayta rozilik berishi kerak bo’ladi.')">
+                  <button class="stop-btn" type="submit">To'xtatish</button>
+                </form>
+              <% } else { %>—<% } %>
+            </td>
           </tr>
         <% }); %>
         <% if (employees.length === 0) { %>
-          <tr><td colspan="7">Hali xodim qo'shilmagan.</td></tr>
+          <tr><td colspan="8">Hali xodim qo'shilmagan.</td></tr>
         <% } %>
       </tbody>
     </table>

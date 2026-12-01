@@ -84,3 +84,20 @@ test('POST /consent/:token/locations accepts a batch after consent, stores all p
   assert.strictEqual(rows[0].recorded_at, older);
   assert.strictEqual(rows[1].recorded_at, newer);
 });
+
+test('POST /consent/:token/locations records a named-zone visit for the employee', async () => {
+  const { app, db, employeeId } = buildAppWithPendingEmployee();
+  await request(app).post('/consent/tok-123');
+  db.prepare(
+    'INSERT INTO named_zones (name, center_lat, center_lng, radius_m, created_at) VALUES (?, ?, ?, ?, ?)'
+  ).run('Sklad-1', 41.3, 69.2, 500, new Date().toISOString());
+
+  const res = await request(app)
+    .post('/consent/tok-123/locations')
+    .send({ points: [{ lat: 41.3, lng: 69.2, recorded_at: new Date().toISOString() }] });
+  assert.strictEqual(res.status, 204);
+
+  const visit = db.prepare('SELECT * FROM zone_visits WHERE employee_id = ?').get(employeeId);
+  assert.ok(visit);
+  assert.strictEqual(visit.left_at, null);
+});
