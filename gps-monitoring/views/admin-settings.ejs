@@ -67,6 +67,20 @@
     </div>
 
     <div class="card">
+      <h2>Rozilik sahifasidagi matn</h2>
+      <form method="POST" action="/admin/settings/consent-page">
+        <label for="consent_page_text">Xodim rozilik sahifasini ochganda ko'radigan tushuntirish matni</label>
+        <textarea id="consent_page_text" name="text" style="min-height:160px"><%= consentPageText %></textarea>
+        <div class="hint">
+          <code>{name}</code> — xodim ismi, <code>{position}</code> — lavozimi (bo'lsa
+          " (lavozim)" ko'rinishida, bo'lmasa bo'sh qoladi) bilan avtomatik
+          almashtiriladi. Bo'sh qatordan keyingi matn yangi paragraf bo'lib chiqadi.
+        </div>
+        <button type="submit">Matnni saqlash</button>
+      </form>
+    </div>
+
+    <div class="card">
       <h2>Kuzatuv banneri / bildirishnoma matni</h2>
       <form method="POST" action="/admin/settings/tracking-title">
         <label for="tracking_title">Xodim ekranida va ilova bildirishnomasida ko'rinadigan matn</label>

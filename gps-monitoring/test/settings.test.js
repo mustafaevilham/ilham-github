@@ -5,6 +5,7 @@ const {
   getSetting, setSetting, ensureAdminSeed,
   getConsentTemplate, renderConsentMessage, DEFAULT_CONSENT_TEMPLATE,
   getTrackingTitle, DEFAULT_TRACKING_TITLE,
+  getConsentPageText, renderConsentPageText, DEFAULT_CONSENT_PAGE_TEXT,
 } = require('../src/settings');
 
 test('getSetting returns the fallback when the key is absent, stored value when present', () => {
@@ -53,4 +54,30 @@ test('getTrackingTitle returns the default when unset, the stored one when set',
   assert.strictEqual(getTrackingTitle(db), DEFAULT_TRACKING_TITLE);
   setSetting(db, 'tracking_title', 'Kuzatuv ishlamoqda');
   assert.strictEqual(getTrackingTitle(db), 'Kuzatuv ishlamoqda');
+});
+
+test('getConsentPageText returns the default when unset, the stored one when set', () => {
+  const db = createDb(':memory:');
+  assert.strictEqual(getConsentPageText(db), DEFAULT_CONSENT_PAGE_TEXT);
+  setSetting(db, 'consent_page_text', 'Salom {name}{position}!');
+  assert.strictEqual(getConsentPageText(db), 'Salom {name}{position}!');
+});
+
+test('renderConsentPageText fills {name}/{position} (escaped) and splits on blank lines into paragraphs', () => {
+  const out = renderConsentPageText('Salom {name}{position}.\n\nIkkinchi paragraf.', {
+    name: 'Jasur', position: 'haydovchi',
+  });
+  assert.deepStrictEqual(out, ['Salom Jasur (haydovchi).', 'Ikkinchi paragraf.']);
+});
+
+test('renderConsentPageText omits the position suffix when there is no position', () => {
+  const out = renderConsentPageText('Salom {name}{position}.', { name: 'Jasur', position: null });
+  assert.deepStrictEqual(out, ['Salom Jasur.']);
+});
+
+test('renderConsentPageText HTML-escapes the employee name and position', () => {
+  const out = renderConsentPageText('Salom {name}{position}.', {
+    name: '<script>', position: '<b>x</b>',
+  });
+  assert.deepStrictEqual(out, ['Salom &lt;script&gt; (&lt;b&gt;x&lt;/b&gt;).']);
 });

@@ -35,6 +35,15 @@ test('GET /consent/:token with pending token shows consent screen', async () => 
   assert.match(res.text, /Roziman/);
 });
 
+test('GET /consent/:token with pending token renders the admin-editable consent page text', async () => {
+  const { app, db } = buildAppWithPendingEmployee();
+  db.prepare("INSERT INTO settings (key, value) VALUES ('consent_page_text', ?)")
+    .run('Assalomu alaykum {name}{position}, test matni.');
+  const res = await request(app).get('/consent/tok-123');
+  assert.strictEqual(res.status, 200);
+  assert.match(res.text, /Assalomu alaykum Jasur \(courier\), test matni\./);
+});
+
 test('POST /consent/:token records consent, then GET shows tracking screen', async () => {
   const { app, db } = buildAppWithPendingEmployee();
   const postRes = await request(app).post('/consent/tok-123');

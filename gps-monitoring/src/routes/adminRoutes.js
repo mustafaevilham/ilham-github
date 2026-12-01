@@ -4,7 +4,7 @@ const { verifyPassword, hashPassword, requireAdminAuth } = require('../auth');
 const { sendSms } = require('../sms');
 const {
   getSetting, setSetting, getConsentTemplate, renderConsentMessage, isAdminConfigured,
-  getTrackingTitle,
+  getTrackingTitle, getConsentPageText,
 } = require('../settings');
 
 function adminRoutes(db, options) {
@@ -97,6 +97,7 @@ function adminRoutes(db, options) {
     res.render('admin-settings', {
       template: getConsentTemplate(db),
       trackingTitle: getTrackingTitle(db),
+      consentPageText: getConsentPageText(db),
       message: req.query.msg || null,
       error: req.query.err || null,
     });
@@ -109,6 +110,7 @@ function adminRoutes(db, options) {
       return res.status(200).render('admin-settings', {
         template: getConsentTemplate(db),
         trackingTitle: getTrackingTitle(db),
+      consentPageText: getConsentPageText(db),
         message: null,
         error: 'Joriy parol noto’g’ri',
       });
@@ -117,6 +119,7 @@ function adminRoutes(db, options) {
       return res.status(200).render('admin-settings', {
         template: getConsentTemplate(db),
         trackingTitle: getTrackingTitle(db),
+      consentPageText: getConsentPageText(db),
         message: null,
         error: 'Yangi parol kamida 4 belgidan iborat bo’lsin',
       });
@@ -131,6 +134,7 @@ function adminRoutes(db, options) {
       return res.status(200).render('admin-settings', {
         template: template || getConsentTemplate(db),
         trackingTitle: getTrackingTitle(db),
+      consentPageText: getConsentPageText(db),
         message: null,
         error: 'Matnda {link} bo’lishi shart (havola shu yerga qo’yiladi)',
       });
@@ -139,12 +143,28 @@ function adminRoutes(db, options) {
     res.redirect('/admin/settings?msg=' + encodeURIComponent('Matn saqlandi'));
   });
 
+  router.post('/settings/consent-page', (req, res) => {
+    const text = (req.body.text || '').trim();
+    if (!text) {
+      return res.status(200).render('admin-settings', {
+        template: getConsentTemplate(db),
+        trackingTitle: getTrackingTitle(db),
+        consentPageText: text || getConsentPageText(db),
+        message: null,
+        error: 'Matn bo’sh bo’lmasligi kerak',
+      });
+    }
+    setSetting(db, 'consent_page_text', text);
+    res.redirect('/admin/settings?msg=' + encodeURIComponent('Rozilik sahifasi matni saqlandi'));
+  });
+
   router.post('/settings/tracking-title', (req, res) => {
     const title = (req.body.title || '').trim();
     if (!title) {
       return res.status(200).render('admin-settings', {
         template: getConsentTemplate(db),
         trackingTitle: getTrackingTitle(db),
+      consentPageText: getConsentPageText(db),
         message: null,
         error: 'Matn bo’sh bo’lmasligi kerak',
       });

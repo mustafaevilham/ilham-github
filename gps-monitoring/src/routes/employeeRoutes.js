@@ -1,7 +1,7 @@
 const express = require('express');
 const { runAnomalyChecks } = require('../anomalyRunner');
 const { trackZoneVisits } = require('../zoneVisits');
-const { getTrackingTitle } = require('../settings');
+const { getTrackingTitle, getConsentPageText, renderConsentPageText } = require('../settings');
 
 function employeeRoutes(db) {
   const router = express.Router();
@@ -22,7 +22,11 @@ function employeeRoutes(db) {
         trackingTitle: getTrackingTitle(db),
       });
     }
-    return res.render('consent-pending', { token: req.params.token, employee });
+    const paragraphs = renderConsentPageText(getConsentPageText(db), {
+      name: employee.name,
+      position: employee.position,
+    });
+    return res.render('consent-pending', { token: req.params.token, employee, paragraphs });
   });
 
   // Record consent.

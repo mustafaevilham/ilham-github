@@ -21,18 +21,9 @@
 <body>
   <form class="card" method="POST" action="/consent/<%= token %>">
     <h1>GPS kuzatuvga rozilik</h1>
-    <p>
-      Hurmatli <span class="who"><%= employee.name %></span>,
-      <% if (employee.position) { %>(<%= employee.position %>)<% } %>
-      kompaniya sizni <strong>ish vaqtida GPS joylashuv</strong> orqali
-      kuzatishni so'ramoqda.
-    </p>
-    <p>
-      Buning maqsadi — <strong>korrupsiya va qoida buzilishlarini nazorat qilish</strong>.
-      Kuzatuv faqat siz rozilik berganingizdan keyin boshlanadi va kuzatuv
-      sahifasi ochiq bo'lganida ekranda doimo <strong>"GPS kuzatuv FAOL"</strong>
-      degan belgi ko'rinib turadi. Hech qanday ilova o'rnatish shart emas.
-    </p>
+    <% paragraphs.forEach(function (p) { %>
+      <p><%- p %></p>
+    <% }); %>
     <button type="submit">Roziman</button>
     <div class="note">
       Rozilik bermasangiz, joylashuvingiz yig'ilmaydi. Bu rozilik vaqti

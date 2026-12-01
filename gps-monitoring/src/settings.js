@@ -52,6 +52,37 @@ function getTrackingTitle(db) {
   return getSetting(db, 'tracking_title', DEFAULT_TRACKING_TITLE);
 }
 
+// The explanation text shown on the consent (pending) page itself — separate
+// from the SMS invite text above. {name} and {position} are filled in per
+// employee; {position} expands to " (lavozim)" or "" when none is set.
+const DEFAULT_CONSENT_PAGE_TEXT =
+  "Hurmatli {name}{position}, kompaniya sizni ish vaqtida GPS joylashuv " +
+  "orqali kuzatishni so'ramoqda.\n\n" +
+  "Buning maqsadi — korrupsiya va qoida buzilishlarini nazorat qilish. " +
+  "Kuzatuv faqat siz rozilik berganingizdan keyin boshlanadi va kuzatuv " +
+  "sahifasi ochiq bo'lganida ekranda doimo \"GPS kuzatuv FAOL\" degan belgi " +
+  "ko'rinib turadi. Hech qanday ilova o'rnatish shart emas.";
+
+function getConsentPageText(db) {
+  return getSetting(db, 'consent_page_text', DEFAULT_CONSENT_PAGE_TEXT);
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+// Returns HTML-safe paragraphs (employee name/position are escaped; the
+// admin-authored template text is trusted as-is, same as the SMS template).
+function renderConsentPageText(template, { name, position }) {
+  const positionSuffix = position ? ` (${escapeHtml(position)})` : '';
+  const filled = template
+    .split('{name}').join(escapeHtml(name))
+    .split('{position}').join(positionSuffix);
+  return filled.split('\n\n').map((p) => p.trim()).filter(Boolean);
+}
+
 module.exports = {
   getSetting,
   setSetting,
@@ -62,4 +93,7 @@ module.exports = {
   DEFAULT_CONSENT_TEMPLATE,
   getTrackingTitle,
   DEFAULT_TRACKING_TITLE,
+  getConsentPageText,
+  renderConsentPageText,
+  DEFAULT_CONSENT_PAGE_TEXT,
 };
