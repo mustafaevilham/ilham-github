@@ -21,8 +21,8 @@ def fail(msg):
 
 
 def copy_java_sources():
-    src = ROOT / "java" / "uz" / "ilham" / "gpsmonitor"
-    dst = ANDROID / "app" / "src" / "main" / "java" / "uz" / "ilham" / "gpsmonitor"
+    src = ROOT / "java" / "uz" / "ilham" / "xabarbot"
+    dst = ANDROID / "app" / "src" / "main" / "java" / "uz" / "ilham" / "xabarbot"
     dst.mkdir(parents=True, exist_ok=True)
     files = list(src.glob("*.java"))
     if not files:
@@ -74,7 +74,7 @@ def remove_generated_main_activity_if_other_extension():
     # future Capacitor version ever generates a different extension (e.g.
     # .kt), having both would be a duplicate-class build error — fail loudly
     # instead of silently shipping a broken MainActivity.
-    java_dir = ANDROID / "app" / "src" / "main" / "java" / "uz" / "ilham" / "gpsmonitor"
+    java_dir = ANDROID / "app" / "src" / "main" / "java" / "uz" / "ilham" / "xabarbot"
     others = [p for p in java_dir.glob("MainActivity.*") if p.suffix != ".java"]
     if others:
         fail(f"unexpected non-.java MainActivity generated: {others} — "

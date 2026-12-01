@@ -1,6 +1,6 @@
 # O'z serveringizga (VPS) joylashtirish
 
-Ushbu yo'riqnoma GPS Monitoring saytini Ubuntu/Debian serverga doimiy
+Ushbu yo'riqnoma Xabar berish boti saytini Ubuntu/Debian serverga doimiy
 ishlaydigan qilib, HTTPS bilan o'rnatishni ko'rsatadi. Yakunda sayt
 `https://sizning-domeningiz.uz` manzilida ishlaydi.
 
@@ -41,7 +41,7 @@ Ixtiyoriy: `ADMIN_USERNAME` (standart `admin`), `PORT` (standart `3000`),
 `sudo nano /etc/systemd/system/gps-monitoring.service`:
 ```ini
 [Unit]
-Description=GPS Monitoring
+Description=Xabar berish boti
 After=network.target
 
 [Service]

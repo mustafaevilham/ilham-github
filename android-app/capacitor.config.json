@@ -1,6 +1,6 @@
 {
-  "appId": "uz.ilham.gpsmonitor",
-  "appName": "GPS Monitor",
+  "appId": "uz.ilham.xabarbot",
+  "appName": "Xabar berish boti",
   "webDir": "www",
   "server": {
     "url": "https://gps-monitoring.onrender.com",

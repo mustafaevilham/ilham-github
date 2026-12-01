@@ -1,4 +1,4 @@
-package uz.ilham.gpsmonitor;
+package uz.ilham.xabarbot;
 
 import android.app.Notification;
 import android.app.NotificationChannel;

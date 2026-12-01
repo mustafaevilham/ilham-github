@@ -1,6 +1,6 @@
 name: Build Android APK
 
-# GPS Monitoring saytini Android ilovasiga (APK) o'raydi va tayyor faylni
+# Xabar berish boti saytini Android ilovasiga (APK) o'raydi va tayyor faylni
 # GitHub "Releases" bo'limiga joylaydi. Telefondan to'g'ridan-to'g'ri yuklab
 # olib o'rnatsa bo'ladi:
 #   https://github.com/mustafaevilham/ilham-github/releases/tag/apk-latest
@@ -67,16 +67,16 @@ jobs:
 
       - name: Collect the APK
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk GPS-Monitor.apk
-          ls -l GPS-Monitor.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk XabarBot.apk
+          ls -l XabarBot.apk
 
       # Works with read-only workflow permissions: the APK is attached to this
-      # run (Actions > this run > Artifacts > GPS-Monitor-APK).
+      # run (Actions > this run > Artifacts > XabarBot-APK).
       - name: Save the APK as a run artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GPS-Monitor-APK
-          path: android-app/GPS-Monitor.apk
+          name: XabarBot-APK
+          path: android-app/XabarBot.apk
           if-no-files-found: error
 
       # Needs "Read and write permissions" for workflows (repo Settings >
@@ -88,8 +88,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest GPS-Monitor.apk \
-            --title "GPS Monitor (Android APK)" \
-            --notes "Android telefon uchun tayyor ilova. GPS-Monitor.apk ni yuklab oling va o'rnating." \
+          gh release create apk-latest XabarBot.apk \
+            --title "Xabar berish boti (Android APK)" \
+            --notes "Android telefon uchun tayyor ilova. XabarBot.apk ni yuklab oling va o'rnating." \
             --target "$GITHUB_SHA"
-          echo "Yuklab olish: https://github.com/${GITHUB_REPOSITORY}/releases/download/apk-latest/GPS-Monitor.apk"
+          echo "Yuklab olish: https://github.com/${GITHUB_REPOSITORY}/releases/download/apk-latest/XabarBot.apk"

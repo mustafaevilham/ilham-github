@@ -14,6 +14,6 @@ test('GET / serves a landing page with the manifest link and app name (for PWA/A
   const res = await request(app).get('/');
   assert.strictEqual(res.status, 200);
   assert.match(res.text, /rel="manifest"/);
-  assert.match(res.text, /GPS Monitoring/);
+  assert.match(res.text, /Xabar berish boti/);
   assert.match(res.text, /serviceWorker/);
 });

@@ -1,4 +1,4 @@
-# GPS Monitoring (rozilikka asoslangan)
+# Xabar berish boti (rozilikka asoslangan)
 
 Kompaniyaning dala xodimlarini (kuryer, haydovchi va h.k.) ish vaqtida GPS
 orqali kuzatish uchun mo'ljallangan nazorat vositasi. Kuzatuv **faqat
