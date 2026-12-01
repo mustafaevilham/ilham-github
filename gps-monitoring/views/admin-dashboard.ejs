@@ -24,7 +24,7 @@
     input { width: 100%; padding: .5rem; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; box-sizing: border-box; }
     .add-btn { margin-top: 1rem; padding: .6rem 1rem; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
     a.zone { color: #93c5fd; }
-    input.link { width: 190px; padding: .3rem .4rem; border-radius: 5px; border: 1px solid #334155; background: #0f172a; color: #93c5fd; font-size: .78rem; }
+    input.link { width: 260px; padding: .3rem .4rem; border-radius: 5px; border: 1px solid #334155; background: #0f172a; color: #93c5fd; font-size: .72rem; }
     .stop-btn { padding: .3rem .6rem; border: 0; border-radius: 6px; background: #7f1d1d; color: #fecaca; font-size: .78rem; cursor: pointer; }
   </style>
 </head>
@@ -76,7 +76,7 @@
             <td>
               <% if (e.consent_token) { %>
                 <input class="link" type="text" readonly
-                       value="/consent/<%= e.consent_token %>"
+                       value="<%= baseUrl %>/consent/<%= e.consent_token %>"
                        onclick="this.select()"
                        title="Xodimga yuboriladigan rozilik havolasi">
               <% } else { %>—<% } %>

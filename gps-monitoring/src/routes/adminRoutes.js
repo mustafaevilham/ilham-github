@@ -66,7 +66,7 @@ function adminRoutes(db, options) {
       LEFT JOIN consents c ON c.employee_id = e.id
       ORDER BY e.created_at DESC
     `).all();
-    res.render('admin-dashboard', { employees });
+    res.render('admin-dashboard', { employees, baseUrl: `${req.protocol}://${req.get('host')}` });
   });
 
   // --- Create employee + consent + SMS ---
