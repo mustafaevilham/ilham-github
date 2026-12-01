@@ -57,6 +57,34 @@ function adminRoutes(db, options) {
   // Everything below requires auth.
   router.use(requireAdminAuth);
 
+  // Temporary diagnostic: awaits the Telegram call synchronously and
+  // reports the exact result in the HTTP response, so the outcome doesn't
+  // depend on reading server logs. Safe to remove once Telegram delivery
+  // is confirmed working in production.
+  router.get('/debug/telegram-test', async (req, res) => {
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    const chatId = process.env.TELEGRAM_CHAT_ID;
+    if (!token || !chatId) return res.json({ configured: false });
+    try {
+      const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, text: 'Diagnostika: sinov xabari.' }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const body = await r.text();
+      return res.json({ configured: true, ok: r.ok, status: r.status, body });
+    } catch (err) {
+      return res.json({
+        configured: true,
+        ok: false,
+        errorName: err.name,
+        errorMessage: err.message,
+        cause: err.cause ? String(err.cause) : null,
+      });
+    }
+  });
+
   // --- Dashboard ---
   router.get('/', (req, res) => {
     const employees = db.prepare(`
