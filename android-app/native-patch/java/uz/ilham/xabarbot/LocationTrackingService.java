@@ -63,7 +63,7 @@ public class LocationTrackingService extends Service {
     private static final String TAG = "GpsBackground";
     private static final String CHANNEL_ID = "gps_tracking";
     private static final int NOTIF_ID = 4201;
-    private static final String BASE_URL = "https://gps-monitoring.onrender.com";
+    private static final String BASE_URL = "https://xabarbot.onrender.com";
     private static final long INTERVAL_MS = 30_000L;
 
     private FusedLocationProviderClient fusedClient;

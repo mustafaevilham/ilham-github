@@ -8,7 +8,7 @@
 # Render'ning "Disk" (~$7/oy) yoki o'z VPS'ingizga o'ting.
 services:
   - type: web
-    name: gps-monitoring
+    name: xabarbot
     runtime: node
     rootDir: gps-monitoring
     plan: free

@@ -8,7 +8,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
 
     // Must match capacitor.config.json's server.url.
-    private static final String BASE_URL = "https://gps-monitoring.onrender.com";
+    private static final String BASE_URL = "https://xabarbot.onrender.com";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {

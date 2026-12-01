@@ -3,9 +3,9 @@
   "appName": "Xabar berish boti",
   "webDir": "www",
   "server": {
-    "url": "https://gps-monitoring.onrender.com",
+    "url": "https://xabarbot.onrender.com",
     "cleartext": false,
-    "allowNavigation": ["gps-monitoring.onrender.com"]
+    "allowNavigation": ["xabarbot.onrender.com"]
   },
   "android": {
     "allowMixedContent": false
