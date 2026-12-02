@@ -1,7 +1,11 @@
 // Minimal service worker — enough to make the app installable (PWA) and to
 // serve the static shell when offline. Dynamic pages (admin, consent) are
 // always fetched fresh so data is never stale; only static assets are cached.
-const CACHE = 'gps-monitor-v1';
+// Bump this whenever a cached response might be stale/bad (e.g. a
+// /static/vendor/... file that was once missing or broken and got cached as
+// a failed/404 response forever, below) — a new name makes every client
+// start from a clean cache instead of carrying the old one forward.
+const CACHE = 'gps-monitor-v2';
 const SHELL = [
   '/static/offline-queue.js',
   '/static/icons/icon-192.png',
@@ -31,8 +35,13 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/static/')) {
     event.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+        // Only cache a genuinely successful response — caching a 404/500
+        // would otherwise serve that failure forever, even once the real
+        // file is back.
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+        }
         return res;
       }))
     );
