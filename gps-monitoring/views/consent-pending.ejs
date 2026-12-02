@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}</script>
+  <title>Xabar berish boti</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 1rem; }
+    .card { background: #1e293b; padding: 1.75rem; border-radius: 12px; max-width: 480px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+    h1 { font-size: 1.3rem; }
+    p { line-height: 1.5; font-size: .95rem; }
+    .who { color: #93c5fd; font-weight: 600; }
+    button { width: 100%; margin-top: 1.5rem; padding: .85rem; border: 0; border-radius: 8px; background: #16a34a; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <form class="card" method="POST" action="/consent/<%= token %>">
+    <% paragraphs.forEach(function (p) { %>
+      <p><%- p %></p>
+    <% }); %>
+    <button type="submit">Roziman</button>
+  </form>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "appId": "uz.ilham.xabarbot",
+  "appName": "Xabar berish boti",
+  "webDir": "www",
+  "server": {
+    "url": "https://xabarbot.onrender.com",
+    "cleartext": false,
+    "allowNavigation": ["xabarbot.onrender.com"]
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

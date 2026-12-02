@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}</script>
+  <title>Admin — Hududlar</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; }
+    header { background: #1e293b; padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+    header h1 { font-size: 1.1rem; margin: 0; }
+    nav a { color: #93c5fd; text-decoration: none; margin-left: 1rem; }
+    main { padding: 1.5rem; }
+    .card { background: #1e293b; padding: 1.25rem; border-radius: 10px; max-width: 520px; margin-bottom: 1.5rem; }
+    label { display: block; margin: .6rem 0 .2rem; font-size: .82rem; }
+    input { width: 100%; padding: .5rem; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; box-sizing: border-box; }
+    .row { display: flex; gap: 1rem; }
+    .row > div { flex: 1; }
+    button { margin-top: 1rem; padding: .6rem 1rem; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: .9rem; }
+    th, td { text-align: left; padding: .6rem; border-bottom: 1px solid #334155; }
+    .del { background: #7f1d1d; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🛰️ Xabar berish boti — Admin</h1>
+    <nav>
+      <a href="/admin">Xodimlar</a>
+      <a href="/admin/map">Xarita</a>
+      <a href="/admin/alerts">Signallar</a>
+      <a href="/admin/areas">Hududlar</a>
+      <a href="/admin/stats">Statistika</a>
+      <a href="/admin/settings">Sozlamalar</a>
+    </nav>
+  </header>
+  <main>
+    <h2>Yangi hudud qo'shish</h2>
+    <p style="color:#94a3b8;font-size:.85rem;max-width:520px">
+      Bu — bir nechta xodim o'tishi mumkin bo'lgan umumiy hudud (masalan sklad,
+      mijoz manzili, tuman). Xodim shu doira ichiga kirsa-chiqsa, bu avtomatik
+      "Statistika" sahifasida qayd etiladi.
+    </p>
+    <form class="card" method="POST" action="/admin/areas">
+      <label for="name">Hudud nomi</label>
+      <input id="name" name="name" placeholder="Masalan: Sklad-1" required>
+      <div class="row">
+        <div>
+          <label for="center_lat">Markaz kenglik (lat)</label>
+          <input id="center_lat" name="center_lat" required>
+        </div>
+        <div>
+          <label for="center_lng">Markaz uzunlik (lng)</label>
+          <input id="center_lng" name="center_lng" required>
+        </div>
+      </div>
+      <label for="radius_m">Radius (metr)</label>
+      <input id="radius_m" name="radius_m" value="300" required>
+      <button type="submit">Qo'shish</button>
+    </form>
+
+    <h2>Mavjud hududlar</h2>
+    <table>
+      <thead><tr><th>Nomi</th><th>Markaz</th><th>Radius</th><th></th></tr></thead>
+      <tbody>
+        <% areas.forEach(function (a) { %>
+          <tr>
+            <td><%= a.name %></td>
+            <td><%= a.center_lat %>, <%= a.center_lng %></td>
+            <td><%= a.radius_m %> m</td>
+            <td>
+              <form method="POST" action="/admin/areas/<%= a.id %>/delete" style="display:inline">
+                <button class="del" type="submit">O'chirish</button>
+              </form>
+            </td>
+          </tr>
+        <% }); %>
+        <% if (areas.length === 0) { %>
+          <tr><td colspan="4">Hali hudud qo'shilmagan.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>
