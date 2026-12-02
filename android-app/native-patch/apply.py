@@ -64,6 +64,32 @@ def patch_manifest():
         fail("could not find </application> to insert the service declaration")
     text = text.replace("</application>", service_tag + "    </application>", 1)
 
+    # Deep link: tapping a https://xabarbot.onrender.com/consent/... link (sent
+    # by SMS, Telegram, etc.) opens this app's own WebView at that path instead
+    # of a plain browser — without this, the page can never detect it's
+    # running inside the native app (MainActivity's intent-filter below is
+    # what gets a chooser to offer "open with XabarBot" in the first place).
+    # No autoVerify/assetlinks.json: CI signs with an ephemeral debug key that
+    # changes every build, so Android App Links verification isn't stable
+    # here — a one-time "open with" chooser is the tradeoff.
+    intent_filter = (
+        '\n            <intent-filter>\n'
+        '                <action android:name="android.intent.action.VIEW" />\n'
+        '                <category android:name="android.intent.category.DEFAULT" />\n'
+        '                <category android:name="android.intent.category.BROWSABLE" />\n'
+        '                <data android:scheme="https" android:host="xabarbot.onrender.com" android:pathPrefix="/consent" />\n'
+        '            </intent-filter>'
+    )
+    # Anchor on the LAUNCHER intent-filter's closing tag, not a bare
+    # </activity>, so this lands inside MainActivity specifically even if the
+    # generated manifest ever has more than one <activity>.
+    launcher_marker = 'android.intent.category.LAUNCHER'
+    if launcher_marker not in text:
+        fail("could not find the LAUNCHER intent-filter to anchor the deep-link intent-filter")
+    closing_tag = "</intent-filter>"
+    insert_at = text.index(closing_tag, text.index(launcher_marker)) + len(closing_tag)
+    text = text[:insert_at] + intent_filter + text[insert_at:]
+
     path.write_text(text)
     print(f"patched {path}")
 
