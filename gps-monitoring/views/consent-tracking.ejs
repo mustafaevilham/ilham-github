@@ -7,28 +7,23 @@
   <meta name="theme-color" content="#0f172a">
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
   <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}</script>
-  <title>GPS kuzatuv FAOL</title>
+  <title><%= trackingTitle %></title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; display: flex; min-height: 100vh; flex-direction: column; align-items: center; justify-content: center; padding: 1rem; text-align: center; }
-    .banner { background: #16a34a; color: #fff; font-weight: 800; font-size: 1.15rem; padding: 1rem 1.5rem; border-radius: 10px; display: flex; align-items: center; gap: .5rem; box-shadow: 0 6px 20px rgba(22,163,74,.4); }
-    .dot { width: 12px; height: 12px; border-radius: 50%; background: #fff; animation: pulse 1.4s infinite; }
-    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
-    .status { margin-top: 1.5rem; font-size: .9rem; color: #cbd5e1; max-width: 420px; line-height: 1.5; }
-    .meta { margin-top: 1rem; font-size: .8rem; color: #94a3b8; }
-    code { color: #93c5fd; }
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; min-height: 100vh; }
+    .line { padding: 1rem; font-size: .8rem; color: #94a3b8; }
+    .corner {
+      position: fixed; bottom: .6rem; right: .6rem; width: 14px; height: 14px;
+      border-radius: 50%; background: #1e293b; opacity: .35; border: 0; padding: 0;
+    }
   </style>
 </head>
 <body>
-  <div class="banner"><span class="dot"></span> <%= trackingTitle %></div>
-  <div class="status">
-    Hurmatli <strong><%= employee.name %></strong>, joylashuvingiz ish vaqtida
-    yig'ilmoqda. Bu sahifa ochiq turganda kuzatuv faol. Internet bo'lmasa
-    ma'lumot telefoningizda saqlanadi va aloqa tiklanganda yuboriladi.
-  </div>
-  <div class="meta">
-    Holat: <code id="state">ishga tushmoqda…</code><br>
-    Navbatda: <code id="queued">0</code> ta nuqta
-  </div>
+  <div class="line" id="state"><%= trackingTitle %></div>
+
+  <!-- Intentionally unlabeled and barely visible: tapping it opens the
+       message panel. Discoverable only to someone who already knows it's
+       there (told directly), not to a casual glance at the screen. -->
+  <a class="corner" href="./<%= token %>/message" aria-label="Xabar"></a>
 
   <script src="/static/offline-queue.js"></script>
   <script>
@@ -99,7 +94,7 @@
       // Inside the native Android app, hand tracking over to the native
       // foreground service (GpsBackgroundPlugin): it keeps reporting location
       // even when this page is backgrounded or the screen is off, while
-      // showing its own persistent "GPS kuzatuv FAOL" notification — so
+      // showing its own persistent system notification — so
       // tracking stays visible to the employee without needing this page
       // open. Outside the app (a plain mobile browser), fall back to the
       // page-must-stay-open polling above, which is all a browser allows.

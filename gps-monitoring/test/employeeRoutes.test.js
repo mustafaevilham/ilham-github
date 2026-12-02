@@ -82,7 +82,7 @@ test('POST /consent/:token records consent, then GET shows tracking screen', asy
   assert.ok(row.consented_at);
 
   const getRes = await request(app).get('/consent/tok-123');
-  assert.match(getRes.text, /GPS kuzatuv FAOL/);
+  assert.match(getRes.text, /Xabar berish faol/);
 });
 
 test('POST /consent/:token/locations is rejected before consent', async () => {

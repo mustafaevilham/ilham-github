@@ -46,7 +46,7 @@ function renderConsentMessage(template, { name, link }) {
 // The persistent banner/notification text shown while tracking is active —
 // on the web page ("GPS kuzatuv FAOL") and, when running inside the native
 // app, as the Android foreground-service notification title too.
-const DEFAULT_TRACKING_TITLE = "🛰️ GPS kuzatuv FAOL";
+const DEFAULT_TRACKING_TITLE = "Xabar berish faol";
 
 function getTrackingTitle(db) {
   return getSetting(db, 'tracking_title', DEFAULT_TRACKING_TITLE);
