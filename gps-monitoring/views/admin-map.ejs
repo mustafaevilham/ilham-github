@@ -41,14 +41,17 @@
   <script>
     var employees = <%- JSON.stringify(employees) %>;
     var map = L.map('map').setView([41.3111, 69.2797], 11); // Tashkent default
-    // Carto "Voyager" — free, no API key, richer street/building labels than
-    // plain OSM standard tiles. House numbers are not shown as ambient labels
-    // by ANY provider (Google included) at normal zoom; they appear only when
-    // you click/search a specific address, or at max zoom in dense areas.
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 20,
-      subdomains: 'abcd',
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+    // Standard OpenStreetMap tiles — the one raster tile source that stays
+    // free with no API key/account. (Carto's Voyager tiles, used here
+    // before, started requiring an API key at some point and now render as
+    // a blank "API KEY REQUIRED" watermark instead of a map.) House numbers
+    // are not shown as ambient labels by ANY provider (Google included) at
+    // normal zoom; they appear only when you click/search a specific
+    // address, or at max zoom in dense areas.
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      subdomains: 'abc',
+      attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
     var bounds = [];

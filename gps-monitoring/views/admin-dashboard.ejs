@@ -81,7 +81,7 @@
                        title="Xodimga yuboriladigan rozilik havolasi">
               <% } else { %>—<% } %>
             </td>
-            <td><%= e.last_seen ? new Date(e.last_seen).toLocaleString() : '—' %></td>
+            <td><%= e.last_seen ? formatTime(e.last_seen) : '—' %></td>
             <td><a class="zone" href="/admin/employees/<%= e.id %>/zone">Zona sozlash</a></td>
             <td>
               <% if (e.consent_status === 'consented') { %>

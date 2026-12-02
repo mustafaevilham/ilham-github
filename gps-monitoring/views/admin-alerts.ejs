@@ -48,7 +48,7 @@
       <tbody>
         <% alerts.forEach(function (a) { %>
           <tr class="<%= a.resolved ? 'resolved' : '' %>">
-            <td><%= new Date(a.created_at).toLocaleString() %></td>
+            <td><%= formatTime(a.created_at) %></td>
             <td><%= a.employee_name %></td>
             <td class="type <%= a.type %>"><%=
               a.type === 'employee_message' ? '💬 Xabar'

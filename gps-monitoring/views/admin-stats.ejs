@@ -44,10 +44,10 @@
           <tr>
             <td><%= v.employee_name %></td>
             <td><%= v.zone_name || "(o'chirilgan hudud)" %></td>
-            <td><%= new Date(v.entered_at).toLocaleString() %></td>
+            <td><%= formatTime(v.entered_at) %></td>
             <td>
               <% if (v.left_at) { %>
-                <%= new Date(v.left_at).toLocaleString() %>
+                <%= formatTime(v.left_at) %>
               <% } else { %>
                 <span class="ongoing">hali ichida</span>
               <% } %>

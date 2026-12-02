@@ -4,6 +4,7 @@ const session = require('express-session');
 const { employeeRoutes } = require('./routes/employeeRoutes');
 const { adminRoutes } = require('./routes/adminRoutes');
 const { ensureAdminSeed } = require('./settings');
+const { formatTashkentTime } = require('./formatTime');
 
 function createApp(db, options) {
   // Seed the admin credentials into the DB settings on first boot so they can
@@ -14,6 +15,10 @@ function createApp(db, options) {
   });
 
   const app = express();
+
+  // Available in every EJS view as formatTime(iso) — always renders in
+  // Asia/Tashkent local time, not the server container's own timezone.
+  app.locals.formatTime = formatTashkentTime;
 
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, '..', 'views'));
