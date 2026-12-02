@@ -87,7 +87,7 @@ async function runAnomalyChecks(db, employeeId, newLocation) {
 // for the same silent gap (one already unresolved and newer than last ping).
 async function sweepSignalLoss(db, now = new Date(), tzOffsetMinutes = 300) {
   const rows = db.prepare(`
-    SELECT e.id AS employee_id, z.work_start, z.work_end,
+    SELECT e.id AS employee_id, z.work_start, z.work_end, c.consented_at,
            (SELECT MAX(recorded_at) FROM locations l WHERE l.employee_id = e.id) AS last_seen
     FROM employees e
     JOIN consents c ON c.employee_id = e.id AND c.status = 'consented'
@@ -96,19 +96,27 @@ async function sweepSignalLoss(db, now = new Date(), tzOffsetMinutes = 300) {
 
   const inserted = [];
   for (const r of rows) {
-    if (!r.last_seen) continue; // consented but never reported yet — grace, no alert
+    // An employee who has NEVER sent a single location (e.g. GPS kept off
+    // from the start) must not get indefinite grace — that would be a silent
+    // way to evade tracking forever. Once they've consented, "no location
+    // yet" is checked against the same threshold as a real gap, using
+    // consented_at as the baseline instead of a last ping.
+    const baseline = r.last_seen || r.consented_at;
+    if (!baseline) continue;
     const zone = { work_start: r.work_start, work_end: r.work_end };
     if (isOutsideWorkHours(now, zone, tzOffsetMinutes)) continue; // only during work hours
-    if (!detectSignalLoss(r.last_seen, now)) continue;
+    if (!detectSignalLoss(baseline, now)) continue;
 
     const existing = db.prepare(`
       SELECT 1 FROM alerts
       WHERE employee_id = ? AND type = 'signal_loss' AND resolved = 0 AND created_at > ?
       LIMIT 1
-    `).get(r.employee_id, r.last_seen);
+    `).get(r.employee_id, baseline);
     if (existing) continue;
 
-    const details = `Signal uzilishi: oxirgi ma'lumot ${r.last_seen}, hozirgacha javob yo'q`;
+    const details = r.last_seen
+      ? `Signal uzilishi: oxirgi ma'lumot ${r.last_seen}, hozirgacha javob yo'q`
+      : `Rozilik berganidan beri (${r.consented_at}) birorta ham joylashuv kelmadi`;
     db.prepare(
       'INSERT INTO alerts (employee_id, type, details, created_at, resolved) VALUES (?, ?, ?, ?, 0)'
     ).run(r.employee_id, 'signal_loss', details, now.toISOString());

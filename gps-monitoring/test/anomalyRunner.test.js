@@ -179,3 +179,38 @@ test('runAnomalyChecks notifies Telegram when an alert is raised', async () => {
   }
   assert.ok(lines.some((l) => l.includes('[Telegram]') && l.includes('Test Employee')));
 });
+
+test('sweepSignalLoss: alerts when a consented employee has never sent any location, once enough time has passed since consent', async () => {
+  const db = createDb(':memory:');
+  const consentedAt = new Date(Date.now() - 20 * 60000).toISOString(); // consented 20 min ago
+  const { lastInsertRowid: employeeId } = db.prepare(
+    'INSERT INTO employees (name, phone, position, created_at) VALUES (?, ?, ?, ?)'
+  ).run('Never Reported', '+998900000003', 'courier', consentedAt);
+  db.prepare('INSERT INTO consents (employee_id, token, status, consented_at) VALUES (?, ?, ?, ?)')
+    .run(employeeId, 'tok-nr', 'consented', consentedAt);
+  db.prepare('INSERT INTO zones (employee_id, center_lat, center_lng, radius_m, work_start, work_end) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(employeeId, 41.3, 69.2, 1000, '00:00', '23:59');
+  // No row in `locations` at all — GPS was never on since consenting.
+
+  const inserted = await sweepSignalLoss(db, new Date());
+
+  assert.deepStrictEqual(inserted, [employeeId]);
+  const row = db.prepare("SELECT * FROM alerts WHERE employee_id = ? AND type = 'signal_loss'").get(employeeId);
+  assert.ok(row);
+});
+
+test('sweepSignalLoss: gives a newly-consented employee a grace period before alerting if they have never reported', async () => {
+  const db = createDb(':memory:');
+  const consentedAt = new Date(Date.now() - 2 * 60000).toISOString(); // consented 2 min ago
+  const { lastInsertRowid: employeeId } = db.prepare(
+    'INSERT INTO employees (name, phone, position, created_at) VALUES (?, ?, ?, ?)'
+  ).run('Fresh Consent', '+998900000004', 'courier', consentedAt);
+  db.prepare('INSERT INTO consents (employee_id, token, status, consented_at) VALUES (?, ?, ?, ?)')
+    .run(employeeId, 'tok-fc', 'consented', consentedAt);
+  db.prepare('INSERT INTO zones (employee_id, center_lat, center_lng, radius_m, work_start, work_end) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(employeeId, 41.3, 69.2, 1000, '00:00', '23:59');
+
+  const inserted = await sweepSignalLoss(db, new Date());
+
+  assert.deepStrictEqual(inserted, []);
+});
