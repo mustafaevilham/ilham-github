@@ -39,6 +39,7 @@ sc.frame_start, sc.frame_end = 1, NF
 sc.view_settings.view_transform = 'Standard'
 sc.render.image_settings.file_format = 'PNG'
 sc.render.image_settings.color_mode = 'RGB'
+sc.render.image_settings.compression = 10
 sc.render.filepath = a.out.rstrip('/') + '/f'
 world = bpy.data.worlds.new('w'); sc.world = world
 world.use_nodes = True
