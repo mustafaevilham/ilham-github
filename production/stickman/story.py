@@ -22,7 +22,7 @@ SCENES = [
      "No guest ever stepped inside. No friend ever knocked on that door."),
     ("s04_wali_walks",
      "The man who lived there was called Wali. "
-     "In our language, the word means a friend, a friend of God. "
+     "In the old language of that land, his name meant: friend of God. "
      "But the villagers used his name as a joke. "
      "When he walked down the lane, shutters closed, and mothers pulled their children inside. "
      "Some even whispered that he was not God's friend at all, but the devil's."),
@@ -51,13 +51,13 @@ SCENES = [
      "Some only shrugged. Some even said, God has spared us a trouble. "
      "And a few made jokes, saying he might rise up and frighten them at his own funeral."),
     ("s09_imam_shroud",
-     "Only the imam of the village came to the little house. "
+     "Only the imam, the village prayer leader, came to the little house. "
      "The body had to be washed and prepared, but no one stepped forward. "
-     "No one even gave money for a burial shroud. "
-     "So the imam bought the shroud with his own money. "
+     "No one even gave money for the white burial cloth. "
+     "So the imam bought the cloth with his own money. "
      "And two travelers, strangers who had never known Wali, agreed to help wash him."),
     ("s10_funeral",
-     "The funeral prayer was announced to the whole village. "
+     "The funeral was announced to the whole village. "
      "But only a handful of people came. The shepherd boy, the two travelers, and a few others. "
      "The village was large, yet the grave stood almost alone. "
      "The grave was dug, and the body was lowered. "
@@ -66,15 +66,15 @@ SCENES = [
      "Just then, from the far side of the cemetery, an old man appeared. "
      "His back was bent, his beard was white as snow, and he leaned on a wooden staff. "
      "His face seemed full of light. But his eyes could not see. He was blind. "
-     "He was a dervish who lived alone, "
+     "He was a dervish, a poor wandering holy man who lived alone, "
      "and Wali had been the only one who ever came to sit and talk with him."),
     ("s12_diary_memories",
      "The old man held out a worn notebook. "
      "He gave this to me before he died, he said. He had no one else to leave it with. "
      "The imam opened it, and began to read. "
-     "In the month of Rajab, I left flour, rice and sugar at the door of a poor widow. "
+     "One cold winter night, I left flour, rice and sugar at the door of a poor widow. "
      "No one must know. "
-     "In the month of Shaban, I left gold under the door of the orphan, Yusuf, "
+     "A month later, I left gold under the door of the orphan, Yusuf, "
      "with a letter saying I was his father's friend. That was a lie. "
      "But Yusuf was a clever boy, and he had to study. May God forgive me for that lie."),
     ("s13_good_deeds",
@@ -123,5 +123,5 @@ SCENES = [
      "Sometimes that one sentence opens every closed door. "
      "And third, if they have already left this world, pray for them, "
      "and ask for their forgiveness. "
-     "Thank you for listening. Until next time, peace be upon you."),
+     "Thank you for listening. Until next time, may peace be with you."),
 ]
