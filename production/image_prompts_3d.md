@@ -327,3 +327,36 @@ Bu tavsiflar promptlarga so'zma-so'z qo'yilgan. O'zgartirsangiz, hamma joyda bir
 ---
 
 **Maslahat:** Avval 01, 08, 17, 23, 29 va 49-kadrlarni yarating. Ularda asosiy qahramonlar (diktor, Vali, cho'pon, imom, darvesh, atirgul bola) birinchi marta yaqindan ko'rinadi. Shu rasmlar boshqa kadrlar uchun qahramon namunasi (character reference) bo'ladi.
+
+---
+
+## 4. Flow uchun: har bir kadrga qaysi Ingredient rasmlar qo'shiladi
+
+Qahramonlar: `production/characters/` (C01 diktor, C02 Vali, C03 cho'pon, C04 imom, C05 darvesh, C06 atirgul bola, C07 Murod, C08 beva, C09 Yusuf, C10 Latifa, C11 sayyohlar).
+Joylar: `production/locations/` (L1 xona, L2 qishloq, L3 Vali uyi, L4 Vali xonasi, L5 masjid, L6 bozor, L7 qabriston, L8 darvesh kulbasi, L9 tungi ko'cha).
+
+Flow'da 3 tagacha ingredient qo'yiladi: avval qahramon(lar), keyin joy.
+
+| Kadr | Ingredientlar | Kadr | Ingredientlar |
+|---|---|---|---|
+| 01–05 | C01 + L1 | 31 | C02 + C05 + L8 |
+| 06 | L2 | 32–33 | C05 + C04 + L7 |
+| 07 | L3 | 34 | C02 + C08 + L9 |
+| 08 | C02 + L3 | 35 | C02 + C09 + L9 |
+| 09–10 | C02 + L2 | 36 | C02 + L9 |
+| 11 | C02 + C07 + L2 | 37 | C08 + L2 |
+| 12–13 | C02 + L2 | 38 | C02 + L9 |
+| 14 | C02 + L6 | 39 | C10 + L2 |
+| 15–16 | C02 + L5 | 40 | C04 + C11 + L7 |
+| 17 | C03 + L3 | 41 | C02 + C07 + L2 |
+| 18 | C03 + L3 | 42 | C02 + L4 |
+| 19 | C02 + C03 + L4 | 43 | C05 + L7 |
+| 20–22 | C03 + L2 | 44 | C02 + L8 |
+| 23 | C04 + L2 | 45 | C05 + L7 |
+| 24 | C04 + L6 | 46 | C08 + C10 + C09 |
+| 25 | C04 + C11 + L3 | 47 | C07 + L7 |
+| 26 | C04 + C03 + L7 | 48 | C04 + L7 |
+| 27 | C11 + C04 + L7 | 49–50 | C02 + C06 + L3 |
+| 28 | C04 + C03 + L7 | 51 | C06 + L3 |
+| 29–30 | C05 + L7 | 52–53 | C02 + L3 / L4 |
+| | | 54–60 | C01 + L1 (56: L2) |
