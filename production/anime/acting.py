@@ -158,7 +158,7 @@ def _smoother(t):
 
 
 def walk(p0, p1, dur, cycle=1.1, old=False, left='swing', right='swing', thigh=18, knee=38,
-         armswing=14, run=False):
+         armswing=14, run=False, keep='end'):
     """Walk from p0 to p1 in dur seconds. The step phase follows the distance actually
     covered (feet do not skate), the body accelerates from rest and slows down to a stop,
     and the legs settle into a standing pose when the walker arrives."""
@@ -166,8 +166,20 @@ def walk(p0, p1, dur, cycle=1.1, old=False, left='swing', right='swing', thigh=1
     d = p1 - p0
     D = d.length
     heading = math.degrees(math.atan2(d.x, -d.y)) if D > 1e-4 else 0.0
+    # natural speed limits: an elder walks slowly, nobody walks at a running pace
+    vcap = 3.0 if run else (0.85 if old else 1.15)
+    if dur > 0 and D / dur > vcap:
+        d = d * (vcap * dur / D)
+        D = d.length
+        if keep == 'end':        # arrive where planned; start closer instead
+            p0 = p1 - d
+        else:
+            p1 = p0 + d
     cfg = {'in': True, 'out': True}       # start from rest / come to a stop (set by bake)
     T = min(0.7 if not run else 0.45, dur / 3.0) if dur > 0 else 0.0
+    import os
+    if os.environ.get('WALK_DEBUG'):
+        print(f'WALK (capped) D={D:.2f}m dur={dur:.2f}s v={D / max(dur, 1e-3):.2f}m/s run={run} cycle={cycle}', flush=True)
 
     def prof():
         ti = T if cfg['in'] else 0.0
@@ -336,7 +348,7 @@ def cycle_arm(side, a, b, period):
     return mod
 
 
-def beats(seed=0, every=(1.0, 2.2), length=(0.55, 0.95), span=200.0):
+def beats(seed=0, every=(1.8, 3.2), length=(0.9, 1.4), span=200.0):
     """Irregular smooth accents (0..1) like the beats of a speaking hand: each one rises
     and falls softly; the pauses between them vary."""
     import random
@@ -373,7 +385,7 @@ def talk_gesture(side='R', amp=1.0, seed=0, nod=True):
     return mod
 
 
-def body_beats(bone='spine', amp=5.0, offset=0.0, seed=0, every=(0.5, 1.1), length=(0.35, 0.6)):
+def body_beats(bone='spine', amp=5.0, offset=0.0, seed=0, every=(0.9, 1.7), length=(0.6, 0.95)):
     """fn_mod: soft irregular movements of the body (laughing, sobbing)."""
     b = beats(seed, every, length)
 

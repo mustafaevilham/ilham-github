@@ -186,8 +186,9 @@ def s11(S):
     w = S.person(C.WALI)
     w.ch.add_sack('L')
     wp = S.at(0.60, 0.76)
-    w.do(1, F(S, 0.4), A.walk(S.at(0.58, 0.69), wp, F(S, 0.4) / S.fps, cycle=1.25, old=True, left='sack'))
-    w.do(F(S, 0.45), S.N, A.stand(wp, -55, old=True, left='sack'))
+    st = S.at(0.59, 0.73)                  # a few steps away, not across the whole lane
+    w.do(1, F(S, 0.45), A.walk(st, wp, F(S, 0.45) / S.fps, cycle=1.25, old=True, left='sack'))
+    w.do(F(S, 0.5), S.N, A.stand(wp, -55, old=True, left='sack'))
     mu = S.person(C.MUROD)
     mp = S.at(0.44, 0.86)
     mu.do(1, S.N, A.gesture(A.stand(mp, 50, right='point'), A.talk_gesture('R', 0.8, seed=11)))
@@ -238,7 +239,7 @@ def s14(S):
         p0 = S.at(0.625 + 0.025 * i, 0.73 + 0.02 * i)
         p1 = S.at(0.63 + 0.02 * i, 0.67)
         wm.do(1, F(S, 0.25 + 0.05 * i), A.stand(p0, 30))
-        wm.do(F(S, 0.3 + 0.05 * i), S.N, A.walk(p0, p1, (S.N - F(S, 0.3 + 0.05 * i)) / S.fps, cycle=0.9))
+        wm.do(F(S, 0.3 + 0.05 * i), S.N, A.walk(p0, p1, (S.N - F(S, 0.3 + 0.05 * i)) / S.fps, cycle=0.9, keep='start'))
 
 
 @shot(15)
