@@ -31,6 +31,46 @@ LOCATIONS = {
 }
 
 
+# where people can stand in each picture (u, v polygon): the lane, the yard - not the
+# porches, roofs, stairs, stalls or walls. Points outside are moved onto the nearest edge.
+WALKABLE = {
+    'L2': [(0.50, 0.62), (0.56, 0.62), (0.64, 0.70), (0.66, 0.80), (0.76, 0.92), (0.80, 1.0),
+           (0.33, 1.0), (0.41, 0.90), (0.47, 0.80), (0.47, 0.70)],
+    'L3': [(0.05, 0.72), (0.33, 0.72), (0.33, 0.79), (0.75, 0.79), (0.76, 0.72), (0.95, 0.75),
+           (0.80, 1.0), (0.05, 1.0)],
+    'L6': [(0.60, 0.65), (0.70, 0.65), (0.82, 0.82), (0.86, 1.0), (0.40, 1.0), (0.48, 0.85),
+           (0.58, 0.72)],
+    'L9': [(0.42, 0.70), (0.58, 0.70), (0.72, 0.80), (0.88, 0.92), (0.90, 1.0), (0.10, 1.0),
+           (0.20, 0.84), (0.30, 0.78)],
+}
+
+
+def _inside(pt, poly):
+    x, y = pt
+    c = False
+    for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            c = not c
+    return c
+
+
+def _nearest_on(pt, poly, inset=0.004):
+    best, bd = None, 9.0
+    cx = sum(p[0] for p in poly) / len(poly)
+    cy = sum(p[1] for p in poly) / len(poly)
+    for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+        dx, dy = x2 - x1, y2 - y1
+        t = max(0.0, min(1.0, ((pt[0] - x1) * dx + (pt[1] - y1) * dy) / max(1e-9, dx * dx + dy * dy)))
+        q = (x1 + t * dx, y1 + t * dy)
+        d = (q[0] - pt[0]) ** 2 + (q[1] - pt[1]) ** 2
+        if d < bd:
+            bd, best = d, q
+    # nudge a little inside
+    vx, vy = cx - best[0], cy - best[1]
+    n = max(1e-9, (vx * vx + vy * vy) ** 0.5)
+    return (best[0] + inset * vx / n, best[1] + inset * vy / n)
+
+
 def plate_path(loc):
     return os.path.join(LOC_DIR, LOCATIONS[loc][0])
 
@@ -42,6 +82,15 @@ class Stage:
         self.W, self.H = W, H
         self.aspect = H / W
         self.s0 = (self.hz - 0.5) * self.aspect     # base lens shift (width units)
+
+    def walkable(self, u, v):
+        """(u, v) moved onto the ground people can stand on, if it is not already."""
+        poly = WALKABLE.get(self.loc)
+        if poly and not _inside((u, v), poly):
+            nu, nv = _nearest_on((u, v), poly)
+            print(f'walkable: {self.loc} ({u:.3f}, {v:.3f}) -> ({nu:.3f}, {nv:.3f})', flush=True)
+            return nu, nv
+        return u, v
 
     def ground(self, u, v, z=0.0):
         """3D point on the ground (or at height z) seen at picture fraction (u, v)."""

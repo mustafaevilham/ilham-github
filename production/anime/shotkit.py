@@ -69,7 +69,11 @@ class Shot:
         """frame number at fraction t (0..1) of the shot."""
         return 1 + int(round(max(0.0, min(1.0, t)) * (self.N - 1)))
 
-    def at(self, u, v, z=0.0):
+    def at(self, u, v, z=0.0, free=False):
+        """the ground at picture point (u, v); kept on walkable ground unless free=True
+        (for things placed against walls: ladders, items on window sills)."""
+        if not free:
+            u, v = self.st.walkable(u, v)
         return self.st.ground(u, v, z)
 
     def heading_to(self, p, q):

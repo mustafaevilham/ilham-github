@@ -16,6 +16,7 @@ ap.add_argument('--fps', type=int, default=30); ap.add_argument('--res', default
 ap.add_argument('--samples', type=int, default=3)
 ap.add_argument('--audio'); ap.add_argument('--audio-start', type=float, default=0.0)
 ap.add_argument('--frame', type=int, default=0, help='render only this frame (a check)')
+ap.add_argument('--dry', action='store_true', help='build the shot, render nothing')
 a = ap.parse_args()
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -31,6 +32,8 @@ if a.audio:
 S = Shot(a.shot, a.fps, a.seconds, W, H, env)
 S.sc.cycles.samples = a.samples
 shots.SHOTS[a.shot](S)
+if a.dry:
+    sys.exit(0)
 S.finish()
 os.makedirs(a.out, exist_ok=True)
 json.dump(S.plate_info(), open(os.path.join(a.out, 'plate.json'), 'w'), indent=1)

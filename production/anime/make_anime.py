@@ -54,8 +54,9 @@ def shot_hash(n):
     import inspect
     sys.path.insert(0, ANIME)
     h = hashlib.sha1()
-    for f in ('shotkit.py', 'acting.py', 'character.py', 'props.py', 'cast.py', 'toon.py',
-              'stage.py', 'compose.py', 'scene.py'):
+    # stage.py/shotkit.py are left out on purpose: a change there that moves a shot is
+    # caught by deleting that shot's json (see the walkable check)
+    for f in ('acting.py', 'character.py', 'props.py', 'cast.py', 'toon.py', 'compose.py', 'scene.py'):
         h.update(open(os.path.join(ANIME, f), 'rb').read())
     src = open(os.path.join(ANIME, 'shots.py')).read()
     m = re.search(rf'@shot\({n}\)\n(.*?)(?=\n@shot\(|\Z)', src, re.S)
