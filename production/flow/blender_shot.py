@@ -7,8 +7,11 @@ usage: python blender_shot.py IMAGE OUT_DIR SECONDS MOVE [--fps 120] [--res 1920
 MOVE: push_in | pull_out | pan_left | pan_right | rise | orbit
 Writes OUT_DIR/f0001.png ...
 """
-import argparse, math, random, sys
+import argparse, json, math, os, random, sys
 import bpy
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import puppet_rig
 
 ap = argparse.ArgumentParser()
 ap.add_argument('image'); ap.add_argument('out'); ap.add_argument('seconds', type=float)
@@ -17,6 +20,11 @@ ap.add_argument('--res', default='1920x1080'); ap.add_argument('--samples', type
 ap.add_argument('--memory', action='store_true'); ap.add_argument('--night', action='store_true')
 ap.add_argument('--seed', type=int, default=1)
 ap.add_argument('--start', type=int, default=1); ap.add_argument('--end', type=int, default=0)
+ap.add_argument('--rig', help='landmarks json (landmarks.py): animate the picture as a puppet')
+ap.add_argument('--audio', help='speech wav that drives the talking mouth')
+ap.add_argument('--audio-start', type=float, default=0.0)
+ap.add_argument('--talk', default='none', help="none | largest | face index")
+ap.add_argument('--calm', action='store_true', help='smaller idle motion')
 a = ap.parse_args()
 random.seed(a.seed)
 RW, RH = map(int, a.res.split('x'))
@@ -55,6 +63,13 @@ def emission_mat(name, image=None, color=(1, 1, 1), strength=1.0, alpha=1.0):
         tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = image; tex.interpolation = 'Cubic'
         tex.extension = 'EXTEND'
         src = tex.outputs['Color']
+        if a.rig:   # inside of the mouth: darken where the lips are pulled apart
+            at = nt.nodes.new('ShaderNodeAttribute'); at.attribute_name = 'dark'
+            dk = nt.nodes.new('ShaderNodeMix'); dk.data_type = 'RGBA'; dk.blend_type = 'MIX'
+            dk.inputs['B'].default_value = (0.045, 0.012, 0.010, 1)
+            nt.links.new(at.outputs['Fac'], dk.inputs['Factor'])
+            nt.links.new(src, dk.inputs['A'])
+            src = dk.outputs['Result']
         if a.memory:   # warm, slightly faded sepia look for flashbacks
             hsv = nt.nodes.new('ShaderNodeHueSaturation')
             hsv.inputs['Saturation'].default_value = 0.55
@@ -82,11 +97,105 @@ img = bpy.data.images.load(a.image)
 iw, ih = img.size
 PH = 10.0
 PW = PH * iw / ih
-bpy.ops.mesh.primitive_plane_add(size=1)
-plane = bpy.context.object
-plane.scale = (PW, PH, 1)
+rig = None
+if a.rig:
+    lm = json.load(open(a.rig))
+    talk = None
+    if a.talk == 'largest' and lm.get('faces'):
+        talk = max(range(len(lm['faces'])),
+                   key=lambda i: np.ptp(np.array(lm['faces'][i]['oval'])[:, 0]))
+    elif a.talk not in ('none', 'largest'):
+        talk = int(a.talk) if int(a.talk) < len(lm.get('faces', [])) else None
+    env = None
+    if a.audio and talk is not None:
+        env = puppet_rig.load_envelope(a.audio, a.audio_start, a.seconds, a.fps)
+    rig = puppet_rig.Rig(lm, a.seconds, a.fps, seed=a.seed, talk_face=talk,
+                         envelope=env, calm=a.calm)
+    # landmarks are in the analysed image's pixels; rescale to this image if needed
+    sxy = (iw / lm['width'], ih / lm['height'])
+
+if rig is None:
+    bpy.ops.mesh.primitive_plane_add(size=1)
+    plane = bpy.context.object
+    plane.scale = (PW, PH, 1)
+else:
+    xs, ys = rig.mesh_axes(lm['width'], lm['height'])
+    gx, gy = np.meshgrid(xs, ys)                        # rows: y, cols: x
+    REST = np.stack([gx.ravel(), gy.ravel()], axis=1)  # pixel coords (analysed image)
+    nx, ny = len(xs), len(ys)
+    co = np.zeros((nx * ny, 3), np.float32)
+    co[:, 0] = (REST[:, 0] / lm['width'] - 0.5) * PW
+    co[:, 1] = (0.5 - REST[:, 1] / lm['height']) * PH
+    REST_CO = co.copy()
+    idx = np.arange(nx * ny).reshape(ny, nx)
+    quads = np.stack([idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]], axis=-1)
+    quads = quads.reshape(-1, 4)
+    me = bpy.data.meshes.new('img')
+    me.vertices.add(nx * ny); me.vertices.foreach_set('co', co.ravel())
+    me.loops.add(quads.size); me.loops.foreach_set('vertex_index', quads.ravel().astype(np.int32))
+    me.polygons.add(len(quads))
+    me.polygons.foreach_set('loop_start', (np.arange(len(quads)) * 4).astype(np.int32))
+    me.polygons.foreach_set('loop_total', np.full(len(quads), 4, np.int32))
+    uvv = np.stack([REST[:, 0] / lm['width'], 1 - REST[:, 1] / lm['height']], 1)
+    uvl = me.uv_layers.new(name='UVMap')
+    uvl.data.foreach_set('uv', uvv[quads.ravel()].astype(np.float32).ravel())
+    me.attributes.new('dark', 'FLOAT', 'POINT')
+    me.update(); me.validate()
+    plane = bpy.data.objects.new('img', me)
+    sc.collection.objects.link(plane)
+    print('puppet mesh', nx, 'x', ny, '=', nx * ny, 'verts; faces', len(lm['faces']),
+          'bodies', len(rig.bodies), 'talk', talk)
 plane.rotation_euler = (math.radians(90), 0, 0)   # stands upright, faces -Y
 plane.data.materials.append(emission_mat('img', img))
+
+hole = None
+if False:
+    # dark mouth opening, just in front of the picture
+    bpy.ops.mesh.primitive_plane_add(size=2)
+    hole = bpy.context.object
+    hole.rotation_euler = (math.radians(90), 0, 0)
+    hm = bpy.data.materials.new('hole'); hm.use_nodes = True
+    nt = hm.node_tree; nt.nodes.clear()
+    o_ = nt.nodes.new('ShaderNodeOutputMaterial')
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    gr = nt.nodes.new('ShaderNodeTexGradient'); gr.gradient_type = 'SPHERICAL'
+    nt.links.new(tc.outputs['Object'], gr.inputs['Vector'])
+    mr = nt.nodes.new('ShaderNodeMapRange')
+    mr.inputs['From Min'].default_value = 0.0; mr.inputs['From Max'].default_value = 0.25
+    nt.links.new(gr.outputs['Fac'], mr.inputs['Value'])
+    em = nt.nodes.new('ShaderNodeEmission')
+    em.inputs['Color'].default_value = (0.06, 0.02, 0.018, 1)
+    tr = nt.nodes.new('ShaderNodeBsdfTransparent')
+    mx = nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(mr.outputs['Result'], mx.inputs['Fac'])
+    nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], o_.inputs['Surface'])
+    hole.data.materials.append(hm)
+    hole.scale = (0, 0, 0)
+
+
+def pose_puppet(f):
+    d = rig.displace(REST, f)
+    co = REST_CO.copy()
+    co[:, 0] += d[:, 0] / lm['width'] * PW
+    co[:, 1] -= d[:, 1] / lm['height'] * PH
+    plane.data.vertices.foreach_set('co', co.ravel())
+    plane.data.attributes['dark'].data.foreach_set('value', rig.darkness(REST, f))
+    plane.data.update()
+    if hole is not None:
+        h = rig.mouth_hole(rig.talk, f)
+        if h is None:
+            hole.scale = (0, 0, 0)
+        else:
+            cx, cy, w, hh = h
+            # follow the head: displacement at the hole centre
+            # follow the head and the upper lip: displacement just above the seam,
+            # then sit in the middle of the gap between the lips
+            dc = rig.displace(np.array([[cx, cy - 0.3]]), f)[0]
+            cx, cy = cx + dc[0], cy + dc[1] + hh / 0.85 * 0.5
+            hole.location = ((cx / lm['width'] - 0.5) * PW, -0.002,
+                             (0.5 - cy / lm['height']) * PH)
+            hole.scale = (w / 2 / lm['width'] * PW, hh / 2 / lm['height'] * PH, 1)
 
 # --- vignette frame (dark soft ring in front of the camera, follows it) ---------------------
 # --- camera -------------------------------------------------------------------------------
@@ -173,5 +282,13 @@ for ob in bpy.data.objects:
 
 sc.frame_start = a.start
 sc.frame_end = a.end or NF
-bpy.ops.render.render(animation=True)
+if rig is None:
+    bpy.ops.render.render(animation=True)
+else:
+    base = a.out.rstrip('/') + '/f'
+    for f in range(sc.frame_start, sc.frame_end + 1):
+        sc.frame_set(f)
+        pose_puppet(f)
+        sc.render.filepath = f'{base}{f:04d}.png'
+        bpy.ops.render.render(write_still=True)
 print('rendered', sc.frame_start, sc.frame_end)
