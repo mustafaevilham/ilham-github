@@ -307,7 +307,7 @@ def s20(S):
     a, z = S.at(0.55, 0.66), S.at(0.48, 0.92)
     b.do(1, S.N, A.run(a, z, S.seconds, left='up', right='up'))
     chatter(S, b, 0.0, 1.0, seed=20, strength=1.0)
-    for i, (u, v, h) in enumerate(((0.30, 0.76, 60), (0.70, 0.78, -70), (0.36, 0.70, 30))):
+    for i, (u, v, h) in enumerate(((0.42, 0.86, 60), (0.62, 0.85, -70), (0.45, 0.76, 30))):
         m = S.person(C.villager(40 + i, female=(i == 2)))
         p = S.at(u, v)
         m.do(1, F(S, 0.3), A.stand(p, h - 90 if i != 1 else h + 90))
