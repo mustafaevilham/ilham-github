@@ -93,7 +93,7 @@ def s04(S):
 @shot(5)
 def s05(S):
     # the lamp flame on the desk
-    S.location('L1', window=win((0, 0.85, 0.50, 4.6), (1, 0.85, 0.50, 5.4)), blur=0.0)
+    S.location('L1', window=win((0, 0.85, 0.56, 4.6), (1, 0.85, 0.555, 5.4)), blur=0.0)
 
 
 # ---------------------------------------------------------------- the village wakes
