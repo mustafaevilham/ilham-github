@@ -43,14 +43,15 @@ def win(*keys):
 
 
 # ---------------------------------------------------------------- narrator (study, L1)
-NARR_SPOT = (0.40, 0.88)
+NARR_SPOT = (0.585, 0.875)     # under the seat of the carved armchair in the picture
+NARR_HEAD = -18                 # turned a little from the chair's angle towards the camera
+NW = lambda cy, z: (0.585, cy, z)
 
 
 def narrator_seated(S, left='knees', right=None, lean=0.0, talk=True, extra=None):
     p = S.at(*NARR_SPOT)
-    P.chair(p, 0)
     n = S.person(C.NARRATOR)
-    n.do(1, S.N, A.sit_chair(p, 0, seat=0.48, k=n.ch.k, left=left, right=right, lean=lean))
+    n.do(1, S.N, A.sit_chair(p, NARR_HEAD, seat=0.52, k=n.ch.k, left=left, right=right, lean=lean))
     if extra:
         extra(n, p)
     if talk:
@@ -60,20 +61,20 @@ def narrator_seated(S, left='knees', right=None, lean=0.0, talk=True, extra=None
 
 @shot(1)
 def s01(S):
-    S.location('L1', window=win((0, 0.42, 0.56, 1.55), (1, 0.42, 0.58, 1.75)), blur=1.0)
+    S.location('L1', window=win((0, 0.56, 0.60, 1.9), (1, 0.57, 0.61, 2.15)), blur=1.0)
     narrator_seated(S, left='knees')
 
 
 @shot(2)
 def s02(S):
-    S.location('L1', window=win((0, 0.40, 0.50, 3.2), (1, 0.40, 0.50, 3.5)), blur=3.0)
+    S.location('L1', window=win((0, 0.585, 0.60, 4.2), (1, 0.585, 0.60, 4.6)), blur=3.0)
     n, p = narrator_seated(S, left='knees', right='knees', lean=8)
-    n.do(F(S, 0.15), S.N, A.sit_chair(p, 0, k=n.ch.k, left='knees', right='finger', lean=12))
+    n.do(F(S, 0.15), S.N, A.sit_chair(p, NARR_HEAD, seat=0.52, k=n.ch.k, left='knees', right='finger', lean=12))
 
 
 @shot(3)
 def s03(S):
-    S.location('L1', window=win((0, 0.42, 0.58, 2.2), (1, 0.42, 0.56, 2.4)), blur=2.0)
+    S.location('L1', window=win((0, 0.585, 0.64, 2.9), (1, 0.585, 0.64, 3.1)), blur=2.0)
     n, p = narrator_seated(S, left='hold_high', right='hold_high')
     bal = P.scale_balance((p[0], p[1] - 0.4, 1.0))
     from mathutils import Matrix
@@ -82,7 +83,7 @@ def s03(S):
 
 @shot(4)
 def s04(S):
-    S.location('L1', window=win((0, 0.42, 0.58, 1.9), (1, 0.42, 0.57, 2.1)), blur=1.5)
+    S.location('L1', window=win((0, 0.585, 0.66, 2.4), (1, 0.585, 0.64, 2.6)), blur=1.5)
     n, p = narrator_seated(S, left='hold', right='hold')
     nb = P.notebook((p[0], p[1] - 0.35, 0.7))
     from mathutils import Matrix, Euler
@@ -766,17 +767,17 @@ def s53(S):   # morning: his still hand on the rug, holding a dried rose
 # ---------------------------------------------------------------- the narrator closes the book
 @shot(54)
 def s54(S):
-    S.location('L1', window=win((0, 0.42, 0.58, 1.9), (1, 0.42, 0.58, 2.1)), blur=1.5)
+    S.location('L1', window=win((0, 0.585, 0.66, 2.4), (1, 0.585, 0.64, 2.6)), blur=1.5)
     n, p = narrator_seated(S, left='hold', right='hold')
     nb = P.notebook((0, 0, 0))
-    n.do(F(S, 0.5), S.N, A.sit_chair(p, 0, k=n.ch.k, left='knees', right='hold'))
+    n.do(F(S, 0.5), S.N, A.sit_chair(p, NARR_HEAD, seat=0.52, k=n.ch.k, left='knees', right='hold'))
     from mathutils import Matrix, Euler
     n.hold(1, S.N, nb, 'hand.R', Matrix.Translation((0.05, 0.05, 0.0)) @ Euler((1.4, 0, 0)).to_matrix().to_4x4())
 
 
 @shot(55)
 def s55(S):
-    S.location('L1', window=win((0, 0.40, 0.50, 3.0), (1, 0.40, 0.50, 3.3)), blur=3.0)
+    S.location('L1', window=win((0, 0.585, 0.60, 4.0), (1, 0.585, 0.60, 4.4)), blur=3.0)
     narrator_seated(S, left='knees', right='finger', lean=8)
 
 
@@ -795,30 +796,28 @@ def s56(S):   # an old friend knocks; the two embrace
 
 @shot(57)
 def s57(S):
-    S.location('L1', window=win((0, 0.40, 0.50, 3.0), (1, 0.40, 0.50, 3.2)), blur=3.0)
+    S.location('L1', window=win((0, 0.585, 0.60, 4.0), (1, 0.585, 0.60, 4.3)), blur=3.0)
     narrator_seated(S, left='knees', right='finger', lean=6)
 
 
 @shot(58)
 def s58(S):
-    S.location('L1', window=win((0, 0.41, 0.55, 2.4), (1, 0.41, 0.55, 2.6)), blur=2.0)
+    S.location('L1', window=win((0, 0.585, 0.64, 3.0), (1, 0.585, 0.64, 3.2)), blur=2.0)
     n, p = narrator_seated(S, left='pray', right='pray', talk=True)
-    n.do(1, S.N, A.gesture(A.sit_chair(p, 0, k=n.ch.k, left='pray', right='pray'),
+    n.do(1, S.N, A.gesture(A.sit_chair(p, NARR_HEAD, seat=0.52, k=n.ch.k, left='pray', right='pray'),
                            lambda q, t: (setattr(q, 'lids', 0.7), q.add('head', x=10))))
 
 
 @shot(59)
 def s59(S):
-    S.location('L1', window=win((0, 0.41, 0.56, 2.0), (1, 0.41, 0.56, 2.15)), blur=1.5)
+    S.location('L1', window=win((0, 0.585, 0.66, 2.4), (1, 0.585, 0.66, 2.6)), blur=1.5)
     n, p = narrator_seated(S, left='knees', right='chest', lean=4)
-    n.do(F(S, 0.6), S.N, A.gesture(A.sit_chair(p, 0, k=n.ch.k, left='knees', right='chest', lean=14),
+    n.do(F(S, 0.6), S.N, A.gesture(A.sit_chair(p, NARR_HEAD, seat=0.52, k=n.ch.k, left='knees', right='chest', lean=14),
                                    lambda q, t: q.add('head', x=16)))
 
 
 @shot(60)
 def s60(S):   # the desk: lamp, dried rose by the closed book, empty chair
     S.location('L1', window=win((0, 0.62, 0.48, 1.6), (1, 0.66, 0.46, 2.0)), blur=0.5)
-    p = S.at(*NARR_SPOT)
-    P.chair(p, 0)
     d = S.at(0.70, 0.80)
     P.rose((d[0], d[1], 0.80), dried=True).rotation_euler = (math.radians(90), 0, math.radians(20))

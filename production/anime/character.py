@@ -381,8 +381,8 @@ class Character:
             bone_parent(top, self.arm, 'head')
         elif hat in ('doppi', 'skullcap'):
             if hat == 'doppi':      # square Uzbek cap
-                bpy.ops.mesh.primitive_cylinder_add(vertices=4, radius=R * 1.0, depth=R * 0.55,
-                                                    location=(hc.x, hc.y, hc.z + R * 0.78))
+                bpy.ops.mesh.primitive_cylinder_add(vertices=4, radius=R * 1.15, depth=R * 0.70,
+                                                    location=(hc.x, hc.y + R * 0.04, hc.z + R * 0.74))
             else:                   # round embroidered cap
                 bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=R * 0.86, depth=R * 0.45,
                                                     location=(hc.x, hc.y + R * 0.06, hc.z + R * 0.80))
