@@ -21,6 +21,8 @@ MOVES = {1: 'push_in', 2: 'push_in', 3: 'pan_right', 4: 'push_in', 5: 'push_in',
          13: 'push_in', 14: 'push_in', 15: 'pull_out', 16: 'push_in', 17: 'pan_right', 18: 'push_in',
          19: 'push_in', 20: 'push_in', 21: 'pan_left', 22: 'push_in', 29: 'push_in', 43: 'rise',
          45: 'pull_out', 47: 'rise', 53: 'push_in', 60: 'pull_out'}
+# shots where the narrator is on screen and speaking: his mouth follows the narration
+TALK = {1, 2, 3, 4}
 CYCLE = ['push_in', 'pan_right', 'pull_out', 'pan_left', 'orbit']
 LEAD, GAP = 0.6, 0.9          # silence before the first line / between scenes (seconds)
 XF, XF_MEM, XF_WHITE = 0.45, 0.9, 1.2
@@ -61,6 +63,9 @@ def main():
     ap.add_argument('--scenes', default='1-17'); ap.add_argument('--music')
     ap.add_argument('--res', default='1920x1080'); ap.add_argument('--fps', type=int, default=120)
     ap.add_argument('--samples', type=int, default=1)
+    ap.add_argument('--render-fps', type=int, default=60,
+                    help='Blender frame rate; frames are blended up to --fps')
+    ap.add_argument('--lm-dir', help='landmark json per frame (landmarks.py): animate as puppets')
     o = ap.parse_args()
     a, b = map(int, o.scenes.split('-'))
     scenes = list(range(a, b + 1))
@@ -122,23 +127,43 @@ def main():
     json.dump(plan, open(os.path.join(o.work, 'plan.json'), 'w'), indent=1)
 
     # 2. render each shot in Blender, encode, drop the PNGs
+    t0 = 0.0
+    for p in plan:
+        p['start'] = t0
+        t0 += p['len']
     for p in plan:
         n = p['shot']
         mp4 = os.path.join(shot_dir, f'{n:02d}.mp4')
         key = os.path.join(shot_dir, f'{n:02d}.json')
-        spec = {'len': round(p['render_len'], 3), 'img': find_frame(o.frames, n), 'res': o.res}
+        img = find_frame(o.frames, n)
+        rig = None
+        if o.lm_dir:
+            cand = os.path.join(o.lm_dir, os.path.splitext(os.path.basename(img))[0] + '.json')
+            rig = cand if os.path.exists(cand) else None
+        talk = rig is not None and n in TALK
+        # the transition into this shot starts xin seconds before its nominal start
+        a_start = round(p['start'] - p['xin'][1], 3) if talk else None
+        spec = {'len': round(p['render_len'], 3), 'img': img, 'res': o.res, 'rig': rig,
+                'talk': talk, 'a_start': a_start, 'rfps': o.render_fps, 'v': 2}
         if os.path.exists(mp4) and os.path.exists(key) and json.load(open(key)) == spec:
             continue
         fr = os.path.join(shot_dir, f'f{n:02d}')
         os.makedirs(fr, exist_ok=True)
         move = MOVES.get(n, CYCLE[n % len(CYCLE)])
         cmd = [o.blender_python, os.path.join(HERE, 'blender_shot.py'), spec['img'], fr,
-               f"{spec['len']:.3f}", move, '--fps', str(o.fps), '--res', o.res,
+               f"{spec['len']:.3f}", move, '--fps', str(o.render_fps), '--res', o.res,
                '--samples', str(o.samples), '--seed', str(n)]
+        if rig:
+            cmd += ['--rig', rig]
+            if talk:
+                cmd += ['--audio', narr, '--audio-start', str(max(0.0, a_start)),
+                        '--talk', 'largest']
         if n in MEMORY: cmd.append('--memory')
         if n in NIGHT: cmd.append('--night')
         run(cmd, stdout=subprocess.DEVNULL)
-        run(['ffmpeg', '-y', '-v', 'error', '-framerate', str(o.fps), '-i', os.path.join(fr, 'f%04d.png'),
+        run(['ffmpeg', '-y', '-v', 'error', '-framerate', str(o.render_fps),
+             '-i', os.path.join(fr, 'f%04d.png'),
+             '-vf', f'framerate=fps={o.fps}:interp_start=0:interp_end=255:scene=100',
              '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-pix_fmt', 'yuv420p', mp4])
         json.dump(spec, open(key, 'w'))
         for f in os.listdir(fr):
