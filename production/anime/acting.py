@@ -1,0 +1,456 @@
+"""Acting: a timeline of actions per character, evaluated frame by frame and baked to keys.
+
+An action is a function of local time (seconds) returning a Pose. Consecutive actions are
+cross-faded. On top of every pose go breathing, a little head life, blinks and lip-sync.
+Props follow a hand while held and stay where they were left.
+
+Bone rotation conventions (degrees, see character.py): for limbs +x swings forward (a bent
+elbow/knee: forearm +x, shin -x); arm z is outward for the left arm and inward for the right
+arm, so use side sign S = +1 (L) / -1 (R) and write z = S * outward. Spine/neck/head: +x bends
+forward, y turns (positive = to the character's left), z tilts.
+"""
+import math
+
+from mathutils import Euler, Matrix, Vector
+
+R2D = math.pi / 180
+BONES = ['root', 'spine', 'chest', 'neck', 'head'] + [
+    f'{b}.{s}' for s in 'LR' for b in ('shoulder', 'upperarm', 'forearm', 'hand', 'thigh', 'shin', 'foot')]
+
+
+def ease(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+class Pose:
+    def __init__(self, pos=(0, 0, 0), heading=0.0, bones=None, lift=0.0, tilt=(0.0, 0.0),
+                 lids=0.0, mouth=0.0, rootloc=0.0):
+        self.pos = Vector(pos)
+        self.heading = heading          # degrees about Z; 0 = facing -Y
+        self.bones = dict(bones or {})  # name -> [x, y, z] degrees
+        self.lift = lift                # extra height of the whole body (m)
+        self.tilt = tilt                # (x, y) whole-body rotation, degrees (lying down)
+        self.lids = lids                # 0 open .. 1 closed (on top of blinks)
+        self.mouth = mouth              # 0..1 held mouth opening (on top of speech)
+        self.rootloc = rootloc          # root bone moves up (bone Y) - bob/crouch
+
+    def b(self, name):
+        return self.bones.get(name, [0.0, 0.0, 0.0])
+
+    def set(self, name, x=None, y=None, z=None):
+        v = list(self.b(name))
+        if x is not None: v[0] = x
+        if y is not None: v[1] = y
+        if z is not None: v[2] = z
+        self.bones[name] = v
+        return self
+
+    def add(self, name, x=0.0, y=0.0, z=0.0):
+        v = self.b(name)
+        self.bones[name] = [v[0] + x, v[1] + y, v[2] + z]
+        return self
+
+
+def blend(p, q, t):
+    """Pose between p and q (t 0..1)."""
+    if t <= 0:
+        return p
+    if t >= 1:
+        return q
+    out = Pose(p.pos.lerp(q.pos, t), lerp_angle(p.heading, q.heading, t), {},
+               lerp(p.lift, q.lift, t), (lerp(p.tilt[0], q.tilt[0], t), lerp(p.tilt[1], q.tilt[1], t)),
+               lerp(p.lids, q.lids, t), lerp(p.mouth, q.mouth, t), lerp(p.rootloc, q.rootloc, t))
+    for n in set(p.bones) | set(q.bones):
+        a, b = p.b(n), q.b(n)
+        out.bones[n] = [lerp(a[i], b[i], t) for i in range(3)]
+    return out
+
+
+def lerp_angle(a, b, t):
+    d = (b - a + 180) % 360 - 180
+    return a + d * t
+
+
+# ---------------------------------------------------------------------------------------
+# basic body poses (old: hunched elder)
+def base(pos, heading, old=False):
+    p = Pose(pos, heading)
+    if old:
+        p.set('spine', x=8).set('chest', x=6).set('neck', x=-10).set('head', x=-4)
+    for s, S in (('L', 1), ('R', -1)):
+        p.set('upperarm.' + s, x=3, z=S * 6).set('forearm.' + s, x=15).set('hand.' + s, x=5)
+        p.set('thigh.' + s, x=2).set('shin.' + s, x=-4).set('foot.' + s, x=2)
+    return p
+
+
+def arms(p, side, upper=None, fore=None, hand=None, out=None, twist=None):
+    S = 1 if side == 'L' else -1
+    if upper is not None or out is not None or twist is not None:
+        u = p.b('upperarm.' + side)
+        p.set('upperarm.' + side, x=u[0] if upper is None else upper,
+              y=u[1] if twist is None else S * twist, z=u[2] if out is None else S * out)
+    if fore is not None:
+        p.set('forearm.' + side, x=fore)
+    if hand is not None:
+        p.set('hand.' + side, x=hand)
+    return p
+
+
+# --- arm presets: (upper x, outward z, forearm x, hand x) -------------------------------
+ARMS = {
+    'down':      (3, 6, 15, 5),
+    'sack':      (20, -12, 128, -10),     # holding a sack on the shoulder
+    'hold':      (30, 8, 70, 0),          # holding something in front (book, scale)
+    'hold_high': (55, 6, 60, -10),        # lifting something to look at it
+    'give':      (65, 4, 15, 0),          # both hands held out
+    'pray':      (28, 18, 100, -35),      # dua: palms up in front of the chest
+    'pray_high': (45, 22, 110, -40),
+    'finger':    (35, -5, 125, -20),      # raised index finger by the face
+    'chest':     (22, -24, 118, 10),      # hand on the heart
+    'point':     (80, 10, 5, 0),          # pointing forward
+    'up':        (160, 25, 10, 0),        # arm raised high (waving, shouting)
+    'ghost':     (95, 5, 50, 45),         # hands up like a ghost
+    'face':      (15, -10, 140, -10),     # hand to face / mouth
+    'knees':     (20, 6, 40, 10),         # resting on the knees (sitting)
+    'lap':       (25, 12, 70, -25),       # open hands on the lap (sitting prayer)
+    'reach':     (75, 8, 20, 10),         # reaching down/forward (bending)
+    'rope':      (55, 10, 30, 0),         # lowering with ropes
+    'shrug':     (10, 35, 70, -20),
+}
+
+
+def set_arm(p, side, preset):
+    u, o, f, h = ARMS[preset]
+    return arms(p, side, upper=u, out=o, fore=f, hand=h)
+
+
+def set_arms(p, left, right=None):
+    set_arm(p, 'L', left)
+    set_arm(p, 'R', right or left)
+    return p
+
+
+# --- whole-body actions (each returns fn(t) -> Pose) -----------------------------------
+def stand(pos, heading, old=False, left='down', right=None, look=(0, 0), lean=0.0):
+    def fn(t):
+        p = base(pos, heading, old)
+        set_arms(p, left, right)
+        p.add('head', x=look[1], y=look[0])
+        p.add('spine', x=lean)
+        return p
+    return fn
+
+
+def walk(p0, p1, dur, cycle=1.1, old=False, left='swing', right='swing', thigh=18, knee=38,
+         armswing=14, run=False):
+    p0, p1 = Vector(p0), Vector(p1)
+    d = p1 - p0
+    heading = math.degrees(math.atan2(d.x, -d.y))
+
+    def fn(t):
+        u = min(1.0, t / dur) if dur > 0 else 1.0
+        pos = p0 + d * u
+        p = base(pos, heading, old)
+        th = 2 * math.pi * t / cycle
+        p.rootloc = -0.022 * abs(math.cos(th)) * (2.0 if run else 1.0)
+        p.set('root', y=4 * math.sin(th), z=2 * math.sin(th))
+        p.add('spine', x=(10 if run else 0), y=-5 * math.sin(th))
+        p.add('chest', y=-3 * math.sin(th))
+        p.add('head', x=1.5 * math.cos(2 * th), y=2 * math.sin(th))
+        for side, off in (('L', 0.0), ('R', math.pi)):
+            a = th + off
+            sw = math.sin(a)
+            flex = knee * max(0.0, math.cos(a)) ** 1.5 + 6
+            p.set('thigh.' + side, x=thigh * sw + 4)
+            p.set('shin.' + side, x=-flex)
+            p.set('foot.' + side, x=-(thigh * sw + 4) * 0.6 + flex * 0.55)
+            mode = left if side == 'L' else right
+            if mode == 'swing':
+                S = 1 if side == 'L' else -1
+                p.set('upperarm.' + side, x=-armswing * sw + 4, z=S * 6)
+                p.set('forearm.' + side, x=(70 if run else 18) + 10 * max(0.0, -sw))
+            else:
+                set_arm(p, side, mode)
+        return p
+    return fn
+
+
+def run(p0, p1, dur, **kw):
+    kw.setdefault('cycle', 0.62)
+    return walk(p0, p1, dur, thigh=34, knee=80, armswing=38, run=True, **kw)
+
+
+def sit_chair(pos, heading, seat=0.48, k=1.0, left='knees', right=None, lean=0.0):
+    def fn(t):
+        p = base(pos, heading)
+        for s in 'LR':
+            p.set('thigh.' + s, x=88).set('shin.' + s, x=-88).set('foot.' + s, x=0)
+        p.lift = seat - 0.93 * k
+        p.add('spine', x=lean)
+        set_arms(p, left, right)
+        return p
+    return fn
+
+
+def sit_floor(pos, heading, k=1.0, left='lap', right=None, lean=5.0, old=False):
+    """Cross-legged on the floor."""
+    def fn(t):
+        p = base(pos, heading, old)
+        for s, S in (('L', 1), ('R', -1)):
+            p.set('thigh.' + s, x=85, z=S * 38, y=0).set('shin.' + s, x=-150).set('foot.' + s, x=20)
+        p.lift = 0.16 - 0.93 * k
+        p.add('spine', x=lean)
+        set_arms(p, left, right)
+        return p
+    return fn
+
+
+def kneel(pos, heading, k=1.0, left='down', right=None, lean=0.0, old=False, sit_back=False):
+    """On both knees, upright (or sitting back on the heels)."""
+    def fn(t):
+        p = base(pos, heading, old)
+        for s in 'LR':
+            if sit_back:
+                p.set('thigh.' + s, x=70).set('shin.' + s, x=-155).set('foot.' + s, x=-60)
+            else:
+                p.set('thigh.' + s, x=-5).set('shin.' + s, x=-92).set('foot.' + s, x=-40)
+        p.lift = (0.30 if sit_back else 0.47) * k - 0.93 * k + 0.05
+        p.add('spine', x=lean)
+        set_arms(p, left, right)
+        return p
+    return fn
+
+
+def lie(pos, heading, k=1.0, left='down', right='chest'):
+    """On the back, face up (feet at pos, head towards heading+180)."""
+    def fn(t):
+        p = Pose(pos, heading)
+        p.tilt = (-90.0, 0.0)
+        p.lift = 0.12 * k
+        set_arms(p, 'down', 'down')
+        arms(p, 'L', upper=4, out=14, fore=4, hand=-20)
+        if right == 'chest':
+            arms(p, 'R', upper=40, out=-30, fore=100, hand=0)
+        p.set('head', x=-8)
+        p.lids = 1.0
+        return p
+    return fn
+
+
+def bend(pos, heading, depth=1.0, old=False, left='reach', right='reach'):
+    def fn(t):
+        p = base(pos, heading, old)
+        p.add('spine', x=38 * depth).add('chest', x=22 * depth).add('neck', x=-20 * depth)
+        for s in 'LR':
+            p.set('thigh.' + s, x=35 * depth).set('shin.' + s, x=-55 * depth).set('foot.' + s, x=20 * depth)
+        p.rootloc = -0.10 * depth
+        set_arms(p, left, right)
+        return p
+    return fn
+
+
+def gesture(base_fn, fn_mod):
+    """Wrap an action: fn_mod(pose, t) edits the pose."""
+    def fn(t):
+        p = base_fn(t)
+        fn_mod(p, t)
+        return p
+    return fn
+
+
+def cycle_arm(side, a, b, period):
+    """fn_mod swinging one arm between presets a and b (digging, hammering, waving)."""
+    def mod(p, t):
+        u = 0.5 - 0.5 * math.cos(2 * math.pi * t / period)
+        pa, pb = ARMS[a], ARMS[b]
+        S = 1 if side == 'L' else -1
+        arms(p, side, upper=lerp(pa[0], pb[0], u), out=lerp(pa[1], pb[1], u),
+             fore=lerp(pa[2], pb[2], u), hand=lerp(pa[3], pb[3], u))
+    return mod
+
+
+# ---------------------------------------------------------------------------------------
+class Actor:
+    def __init__(self, ch, fps, seed=1):
+        self.ch, self.fps = ch, fps
+        self.items = []          # (f0, f1, fn)
+        self.talks = []          # (f0, env)
+        self.blink_every = (2.2, 4.8)
+        self.seed = seed
+        self.holds = []          # (f0, f1, prop, bone, offset Matrix or None)
+        self.look = []           # (f0, f1, yaw, pitch) head offsets
+
+    def do(self, f0, f1, fn):
+        self.items.append((f0, f1, fn))
+        return self
+
+    def talk(self, f0, env):
+        self.talks.append((f0, env))
+
+    def hold(self, f0, f1, prop, bone='hand.R', offset=None):
+        self.holds.append((f0, f1, prop, bone, offset))
+
+    def _active(self, f):
+        """index of the item in charge at frame f: among those covering f, the one that
+        started last (ties: added last); else the last one that ended before f; else the
+        first one."""
+        cover = [i for i, (f0, f1, _) in enumerate(self.items) if f0 <= f <= f1]
+        if cover:
+            return max(cover, key=lambda i: (self.items[i][0], i))
+        before = [i for i, (f0, f1, _) in enumerate(self.items) if f1 < f]
+        if before:
+            return max(before, key=lambda i: (self.items[i][1], i))
+        return min(range(len(self.items)), key=lambda i: self.items[i][0]) if self.items else None
+
+    def _eval(self, i, f):
+        f0, f1, fn = self.items[i]
+        return fn((min(max(f, f0), f1) - f0) / self.fps)
+
+    def pose_at(self, f, fade=None):
+        fade = fade if fade is not None else int(0.35 * self.fps)
+        i = self._active(f)
+        if i is None:
+            return None
+        cur = self._eval(i, f)
+        f0 = self.items[i][0]
+        if f0 <= f < f0 + fade and f0 > 1:
+            j = self._active(f0 - 1)
+            if j is not None and j != i:
+                cur = blend(self._eval(j, f), cur, ease((f - f0) / fade))
+        return cur
+
+    def _shadow(self):
+        """Soft blob shadow on the ground under the character (cheap, anime-like)."""
+        import bpy
+        k = self.ch.k
+        me = bpy.data.meshes.new(self.ch.spec['name'] + '_shadow')
+        n = 24
+        pts = [(0, 0, 0)] + [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n), 0) for i in range(n)]
+        me.from_pydata(pts, [], [(0, i + 1, (i + 1) % n + 1) for i in range(n)])
+        ob = bpy.data.objects.new(me.name, me)
+        self.ch.coll.objects.link(ob)
+        ob.scale = (0.30 * k, 0.22 * k, 1)
+        m = bpy.data.materials.get('blobshadow')
+        if m is None:
+            m = bpy.data.materials.new('blobshadow')
+            m.use_nodes = True
+            nt = m.node_tree; nt.nodes.clear()
+            out = nt.nodes.new('ShaderNodeOutputMaterial')
+            tc = nt.nodes.new('ShaderNodeTexCoord')
+            gr = nt.nodes.new('ShaderNodeTexGradient'); gr.gradient_type = 'SPHERICAL'
+            nt.links.new(tc.outputs['Object'], gr.inputs['Vector'])
+            mr = nt.nodes.new('ShaderNodeMapRange')
+            mr.inputs['From Min'].default_value = 0.0
+            mr.inputs['From Max'].default_value = 0.8
+            mr.inputs['To Max'].default_value = 0.55
+            nt.links.new(gr.outputs['Fac'], mr.inputs['Value'])
+            em = nt.nodes.new('ShaderNodeEmission')
+            em.inputs['Color'].default_value = (0.02, 0.015, 0.01, 1)
+            tr = nt.nodes.new('ShaderNodeBsdfTransparent')
+            mx = nt.nodes.new('ShaderNodeMixShader')
+            nt.links.new(mr.outputs['Result'], mx.inputs['Fac'])
+            nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2])
+            nt.links.new(mx.outputs[0], out.inputs['Surface'])
+        me.materials.append(m)
+        return ob
+
+    def bake(self, f0, f1):
+        import random
+        ch, fps = self.ch, self.fps
+        shadow = self._shadow()
+        arm = ch.arm
+        P = arm.pose.bones
+        rnd = random.Random(self.seed)
+        blinks, t = [], f0 + rnd.uniform(0.3, 1.5) * fps
+        while t < f1:
+            blinks.append(int(t))
+            t += rnd.uniform(*self.blink_every) * fps
+        env = {}
+        for tf0, e in self.talks:
+            for i, v in enumerate(e):
+                env[tf0 + i] = max(env.get(tf0 + i, 0.0), float(v))
+        ph = [rnd.uniform(0, 6.28) for _ in range(6)]
+        for f in range(f0, f1 + 1):
+            p = self.pose_at(f)
+            if p is None:
+                continue
+            tt = f / fps
+            # life: breathing, small head drift
+            br = math.sin(2 * math.pi * tt / 3.8 + ph[0])
+            p.add('chest', x=0.8 * br).add('spine', x=0.4 * br)
+            p.add('head', x=1.0 * math.sin(2 * math.pi * tt / 5.1 + ph[1]),
+                  y=2.0 * math.sin(2 * math.pi * tt / 7.3 + ph[2]),
+                  z=0.8 * math.sin(2 * math.pi * tt / 6.2 + ph[3]))
+            sp = env.get(f, 0.0)
+            if sp > 0:
+                p.add('head', x=2.5 * (sp - 0.3))
+            # whole body
+            hd = p.heading * R2D
+            arm.location = p.pos + Vector((0, 0, p.lift))
+            arm.rotation_euler = (p.tilt[0] * R2D, p.tilt[1] * R2D, hd)   # XYZ: tilt, then heading
+            arm.keyframe_insert('location', frame=f)
+            arm.keyframe_insert('rotation_euler', frame=f)
+            lying = abs(p.tilt[0]) > 45
+            shadow.location = (p.pos.x, p.pos.y, 0.006)
+            if lying:      # long shadow along the body (feet at pos, head away)
+                d = Vector((math.sin(hd), -math.cos(hd), 0)) * -0.8 * ch.k
+                shadow.location = (p.pos.x + d.x, p.pos.y + d.y, 0.006)
+            shadow.rotation_euler = (0, 0, hd)
+            shadow.scale = ((0.32 if lying else 0.30) * ch.k, (1.0 if lying else 0.22) * ch.k, 1)
+            for path in ('location', 'rotation_euler', 'scale'):
+                shadow.keyframe_insert(path, frame=f)
+            for n in BONES:
+                v = p.b(n)
+                P[n].rotation_euler = (v[0] * R2D, v[1] * R2D, v[2] * R2D)
+                P[n].keyframe_insert('rotation_euler', frame=f)
+            P['root'].location = (0, p.rootloc, 0)
+            P['root'].keyframe_insert('location', frame=f)
+            # eyes
+            bl = 0.0
+            for b in blinks:
+                d = (f - b) / fps
+                if 0 <= d < 0.06: bl = max(bl, d / 0.06)
+                elif 0.06 <= d < 0.10: bl = 1.0
+                elif 0.10 <= d < 0.20: bl = max(bl, 1 - (d - 0.10) / 0.10)
+            lid = max(bl, p.lids)
+            for ob, closed in ch.lids:
+                ob.scale.z = max(0.0001, closed * lid)
+                ob.keyframe_insert('scale', frame=f)
+            # mouth
+            m, rest, R = ch.mouth, ch.mouth_rest, ch.R
+            v = min(1.0, sp + p.mouth)
+            m.scale = (rest.x * (1 - 0.25 * v), rest.y, rest.z + v * R * 0.10)
+            m.keyframe_insert('scale', frame=f)
+        # props
+        self._bake_props(f0, f1)
+
+    def _bake_props(self, f0, f1):
+        import bpy
+        if not self.holds:
+            return
+        sc = bpy.context.scene
+        arm = self.ch.arm
+        props = {}
+        for h in self.holds:
+            props.setdefault(h[2].name, []).append(h)
+        for name, hs in props.items():
+            prop = hs[0][2]
+            rest = prop.matrix_world.copy()
+            last = rest
+            for f in range(f0, f1 + 1):
+                held = [h for h in hs if h[0] <= f <= h[1]]
+                if held:
+                    _, _, _, bone, off = held[0]
+                    sc.frame_set(f)
+                    pb = arm.pose.bones[bone]
+                    m = arm.matrix_world @ pb.matrix
+                    off = off if off is not None else Matrix.Translation((0, pb.length * 1.0, 0))
+                    last = m @ off
+                prop.matrix_world = last
+                prop.keyframe_insert('location', frame=f)
+                prop.keyframe_insert('rotation_euler', frame=f)
