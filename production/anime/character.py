@@ -220,8 +220,17 @@ class Character:
         body = skin_mesh(sp['name'] + '_body', joints, edges, radii, self.coll,
                          root=idx['pelvis'])
         # the body is dressed: undergarment colour; skin only on hands and neck
-        body.data.materials.append(toon(sp['name'] + '_under', sp.get('under', (0.30, 0.25, 0.20)),
-                                        shade=0.6))
+        # a sleeved coat hides the torso and arms: paint them the coat colour so no
+        # undergarment peeks out at the shoulders
+        torso = sp['coat'] if sp.get('coat') and sp.get('sleeves', True) else \
+            sp.get('under', (0.30, 0.25, 0.20))
+        body.data.materials.append(toon(sp['name'] + '_under', torso, shade=0.6))
+        if sp.get('trousers'):    # legs in their own colour
+            body.data.materials.append(toon(sp['name'] + '_trousers', sp['trousers'], shade=0.6))
+            zcut = self.J['pelvis'].z - 0.02 * self.k
+            for poly in body.data.polygons:
+                if poly.center.z < zcut:
+                    poly.material_index = 1
         self.body = body
         self._skin_weights(body)
         skin = toon(sp['name'] + '_skin', sp['skin'], shade=0.66)
@@ -244,6 +253,8 @@ class Character:
                            0.05 * self.k), (0.055 * self.k, 0.12 * self.k, 0.055 * self.k),
                            toon(sp['name'] + '_boots', sp.get('boots', (0.14, 0.10, 0.08))))
             bone_parent(boot, self.arm, 'foot.' + s)
+            if not sp.get('boot_shaft', True):
+                continue
             # shaft of the boot up the shin
             sh = _sphere(f"{sp['name']}_bootshaft.{s}", self.coll,
                          (a.x, a.y, 0.17 * self.k), (0.055 * self.k, 0.058 * self.k, 0.14 * self.k),
@@ -274,7 +285,8 @@ class Character:
 
         # eyes: white, iris, pupil, highlight, lids (for blinks), brows
         self.eyes, self.lids = [], []
-        eye_h = sp.get('eye_open', 1.0)
+        eye_h = sp.get('eye_open', 1.0) * sp.get('eye_size', 1.0)
+        es = sp.get('eye_size', 1.0)
         for sx in (1, -1):
             ex = hc.x + sx * R * 0.34
             ez = hc.z + R * 0.06
@@ -282,35 +294,37 @@ class Character:
             group = []
             white = _disc(f"{sp['name']}_eyew{sx}", self.coll, flat('eyewhite', (0.96, 0.95, 0.92)))
             white.location = (ex, ey, ez)
-            white.scale = (R * 0.22, 1, R * 0.19 * eye_h)
+            white.scale = (R * 0.22 * es, 1, R * 0.19 * eye_h)
             white.rotation_euler = (0, 0, sx * math.radians(18))
             iris = _disc(f"{sp['name']}_iris{sx}", self.coll, flat(sp['name'] + '_iris',
                          sp.get('iris', (0.33, 0.24, 0.17))))
             iris.location = (ex - sx * R * 0.01, ey - 0.002, ez - R * 0.01)
-            iris.scale = (R * 0.13, 1, R * 0.16 * min(1.0, eye_h * 1.05))
+            iris.scale = (R * 0.13 * es, 1, R * 0.16 * min(es, eye_h * 1.05))
             iris.rotation_euler = white.rotation_euler
             pup = _disc(f"{sp['name']}_pupil{sx}", self.coll, flat('pupil', (0.04, 0.03, 0.03)))
             pup.location = (ex - sx * R * 0.01, ey - 0.003, ez - R * 0.01)
-            pup.scale = (R * 0.065, 1, R * 0.085 * min(1.0, eye_h * 1.05))
+            pup.scale = (R * 0.065 * es, 1, R * 0.085 * min(es, eye_h * 1.05))
+            if sp.get('blind'):
+                pup.scale = (0.0001, 1, 0.0001)
             hl = _disc(f"{sp['name']}_hl{sx}", self.coll, flat('hilite', (1, 1, 1), emit=1.2))
             hl.location = (ex - sx * R * 0.05 + R * 0.04, ey - 0.004, ez + R * 0.05)
-            hl.scale = (R * 0.035, 1, R * 0.035)
+            hl.scale = (R * 0.035 * es, 1, R * 0.035 * es)
             # lid: skin-coloured disc in front of the eye, collapsed (scale z 0) when open
             lid = _disc(f"{sp['name']}_lid{sx}", self.coll, toon(sp['name'] + '_skin', sp['skin']),
                         half=True)
             lid.location = (ex, ey - 0.005, ez + R * 0.19 * eye_h)
-            lid.scale = (R * 0.25, 1, 0.0001)
+            lid.scale = (R * 0.25 * es, 1, 0.0001)
             lid.rotation_euler = white.rotation_euler
             # upper lash line
             lash = _sphere(f"{sp['name']}_lash{sx}", self.coll, (ex, ey - 0.004, ez + R * 0.18 * eye_h),
-                           (R * 0.23, R * 0.02, R * 0.025), flat('lash', (0.05, 0.03, 0.03)), 12, 6)
+                           (R * 0.23 * es, R * 0.02, R * 0.025 * sp.get('lash', 1.0)), flat('lash', (0.05, 0.03, 0.03)), 12, 6)
             lash.rotation_euler = white.rotation_euler
             brow = _sphere(f"{sp['name']}_brow{sx}", self.coll,
-                           (ex, ey + R * 0.01, ez + R * 0.32),
+                           (ex, ey + R * 0.01, ez + R * (0.13 + 0.19 * eye_h)),
                            (R * 0.24, R * 0.05, R * 0.055 * sp.get('brow_thick', 1.0)),
                            toon(sp['name'] + '_brow', sp.get('brow', sp.get('hair', (0.2, 0.15, 0.1)))),
                            12, 6)
-            brow.rotation_euler = (0, sx * math.radians(sp.get('brow_angle', -12)), 0)
+            brow.rotation_euler = (0, sx * math.radians(sp.get('brow_angle', -4)), 0)
             for o in (white, iris, pup, hl, lid, lash, brow):
                 o['no_outline'] = True
                 bone_parent(o, self.arm, 'head')
@@ -331,13 +345,15 @@ class Character:
         # hair / beard / hat
         if sp.get('beard'):
             bd = sp['beard']
-            hm_ = toon(sp['name'] + '_hair', sp['hair'], shade=0.7)
+            bw = sp.get('beard_w', 1.0)
+            hm_ = toon(sp['name'] + '_hair', sp.get('beard_color', sp['hair']), shade=0.7)
             # a tapering beard grown down from the cheeks to a point below the chin
             rings = [(-0.28, 0.84, 0.55, -0.30), (-0.70, 0.74, 0.56, -0.42),
                      (-1.05 - 0.15 * bd, 0.52, 0.44, -0.50), (-1.25 - 0.45 * bd, 0.16, 0.16, -0.46)]
             pts = [(hc.x, hc.y + R * yo, hc.z + R * z) for z, _, _, yo in rings]
             beard = skin_mesh(sp['name'] + '_beard', pts, [(0, 1), (1, 2), (2, 3)],
-                              [(R * rx, R * ry) for _, rx, ry, _ in rings], self.coll, root=0)
+                              [(R * rx * (bw if i else max(bw, 0.8)), R * ry * (bw if i else 1))
+                               for i, (_, rx, ry, _) in enumerate(rings)], self.coll, root=0)
             beard.data.materials.append(hm_)
             bone_parent(beard, self.arm, 'head')
             mus = _sphere(sp['name'] + '_moustache', self.coll,
@@ -363,21 +379,114 @@ class Character:
             top = _sphere(sp['name'] + '_turbantop', self.coll, (hc.x, hc.y + R * 0.05, hc.z + R * 0.95),
                           (R * 0.80, R * 0.80, R * 0.40), hm)
             bone_parent(top, self.arm, 'head')
-        elif hat == 'doppi':
-            bpy.ops.mesh.primitive_cylinder_add(vertices=4, radius=R * 1.0, depth=R * 0.55,
-                                                location=(hc.x, hc.y, hc.z + R * 0.78))
-            d = bpy.context.object; d.name = sp['name'] + '_doppi'
-            bev = d.modifiers.new('b', 'BEVEL'); bev.width = R * 0.25; bev.segments = 4
-            d.rotation_euler = (0, 0, math.radians(45))
+        elif hat in ('doppi', 'skullcap'):
+            if hat == 'doppi':      # square Uzbek cap
+                bpy.ops.mesh.primitive_cylinder_add(vertices=4, radius=R * 1.0, depth=R * 0.55,
+                                                    location=(hc.x, hc.y, hc.z + R * 0.78))
+            else:                   # round embroidered cap
+                bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=R * 0.86, depth=R * 0.45,
+                                                    location=(hc.x, hc.y + R * 0.06, hc.z + R * 0.80))
+            d = bpy.context.object; d.name = sp['name'] + '_cap'
+            bev = d.modifiers.new('b', 'BEVEL'); bev.width = R * 0.2; bev.segments = 4
+            d.rotation_euler = (math.radians(-6), 0, math.radians(45) if hat == 'doppi' else 0)
             for c in d.users_collection:
                 c.objects.unlink(d)
             self.coll.objects.link(d)
             d.data.materials.append(hm)
             bone_parent(d, self.arm, 'head')
+            if sp.get('hair_style'):
+                self._hair(hc, R)
+        elif hat == 'cone':          # dervish felt hat
+            bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=R * 0.80, radius2=R * 0.30,
+                                            depth=R * 1.5, location=(hc.x, hc.y + R * 0.1, hc.z + R * 1.20))
+            d = bpy.context.object; d.name = sp['name'] + '_cone'
+            for c in d.users_collection:
+                c.objects.unlink(d)
+            self.coll.objects.link(d)
+            for p in d.data.polygons:
+                p.use_smooth = True
+            d.data.materials.append(hm)
+            bone_parent(d, self.arm, 'head')
+            top = _sphere(sp['name'] + '_conetop', self.coll, (hc.x, hc.y + R * 0.1, hc.z + R * 1.95),
+                          (R * 0.30, R * 0.30, R * 0.2), hm, 16, 8)
+            bone_parent(top, self.arm, 'head')
+        elif hat == 'fur':           # traveller's fur-trimmed hat
+            band = _sphere(sp['name'] + '_furband', self.coll, (hc.x, hc.y + R * 0.05, hc.z + R * 0.62),
+                           (R * 1.06, R * 1.06, R * 0.35), toon(sp['name'] + '_fur', sp.get('fur', (0.45, 0.32, 0.20)), shade=0.65))
+            bone_parent(band, self.arm, 'head')
+            crown = _sphere(sp['name'] + '_furcrown', self.coll, (hc.x, hc.y + R * 0.05, hc.z + R * 0.85),
+                            (R * 0.85, R * 0.85, R * 0.45), hm)
+            bone_parent(crown, self.arm, 'head')
+        elif hat == 'scarf':         # headscarf framing the face, falling to the shoulders
+            sc_m = toon(sp['name'] + '_scarf', sp.get('hat_color', (0.5, 0.4, 0.3)), shade=0.62)
+            hood = _sphere(sp['name'] + '_hood', self.coll, (hc.x, hc.y + R * 0.18, hc.z + R * 0.10),
+                           (R * 1.08, R * 1.05, R * 1.16), sc_m)
+            bone_parent(hood, self.arm, 'head')
+            J = self.J
+            pts = [(hc.x, hc.y + R * 0.35, hc.z - R * 0.3), (J['neck'].x, J['neck'].y + R * 0.15, J['neck'].z),
+                   (J['chest'].x, J['chest'].y, J['chest'].z + 0.02 * k)]
+            drape = skin_mesh(sp['name'] + '_drape', pts, [(0, 1), (1, 2)],
+                              [(R * 0.95, R * 0.85), (R * 1.05, R * 0.80), (R * 1.35, R * 0.75)],
+                              self.coll, root=0)
+            drape.data.materials.append(sc_m)
+            bone_parent(drape, self.arm, 'neck')
+            if sp.get('scarf_knot'):
+                knot = _sphere(sp['name'] + '_knot', self.coll, (hc.x, hc.y - R * 0.75, hc.z - R * 1.15),
+                               (R * 0.18, R * 0.12, R * 0.14), sc_m, 12, 8)
+                bone_parent(knot, self.arm, 'head')
         else:
-            hair = _sphere(sp['name'] + '_hair', self.coll, (hc.x, hc.y + R * 0.08, hc.z + R * 0.18),
-                           (R * 0.98, R * 0.98, R * 0.98), toon(sp['name'] + '_hair', sp['hair']))
-            bone_parent(hair, self.arm, 'head')
+            self._hair(hc, R)
+        if sp.get('glasses'):
+            gm = flat('glasses', (0.55, 0.42, 0.25))
+            for sx in (1, -1):
+                bpy.ops.mesh.primitive_torus_add(major_radius=R * 0.21, minor_radius=R * 0.018,
+                                                 location=(hc.x + sx * R * 0.34, hc.y - R * 1.0, hc.z + R * 0.06),
+                                                 rotation=(math.pi / 2, 0, 0), major_segments=24, minor_segments=6)
+                g = bpy.context.object; g.name = f"{sp['name']}_glass{sx}"
+                for c in g.users_collection:
+                    c.objects.unlink(g)
+                self.coll.objects.link(g)
+                g.data.materials.append(gm)
+                g['no_outline'] = True
+                bone_parent(g, self.arm, 'head')
+
+    def _hair(self, hc, R):
+        sp = self.spec
+        hm = toon(sp['name'] + '_hair', sp.get('hair', (0.08, 0.06, 0.05)), shade=0.6)
+        style = sp.get('hair_style', 'short')
+        cap = _sphere(sp['name'] + '_hair', self.coll, (hc.x, hc.y + R * 0.10, hc.z + R * 0.16),
+                      (R * 0.99, R * 1.0, R * 1.0), hm)
+        bone_parent(cap, self.arm, 'head')
+        if style in ('messy', 'curly'):
+            import random
+            rnd = random.Random(sum(map(ord, sp['name'])))
+            n = 14 if style == 'messy' else 22
+            for i in range(n):
+                a = rnd.uniform(-2.4, 2.4)       # around the top/back of the head
+                el = rnd.uniform(0.15, 1.1)
+                x = math.sin(a) * math.cos(el) * R * 0.95
+                y = math.cos(a) * math.cos(el) * R * 0.85 + R * 0.12
+                z = math.sin(el) * R * 1.0 + R * 0.12
+                r = R * rnd.uniform(0.22, 0.34)
+                tuft = _sphere(f"{sp['name']}_tuft{i}", self.coll, (hc.x + x, hc.y + y, hc.z + z),
+                               (r, r * 0.9, r * 0.8), hm, 12, 8)
+                bone_parent(tuft, self.arm, 'head')
+            # fringe over the forehead
+            for i, fx in enumerate((-0.45, -0.1, 0.25, 0.55)):
+                f = _sphere(f"{sp['name']}_fringe{i}", self.coll,
+                            (hc.x + fx * R, hc.y - R * 0.72, hc.z + R * 0.52),
+                            (R * 0.24, R * 0.16, R * 0.26), hm, 12, 8)
+                f.rotation_euler = (0, fx * 0.6, 0)
+                bone_parent(f, self.arm, 'head')
+        elif style == 'braids':
+            J = self.J
+            for sx in (1, -1):
+                pts = [(hc.x + sx * R * 0.7, hc.y + R * 0.3, hc.z - R * 0.2),
+                       (hc.x + sx * R * 0.8, hc.y + R * 0.1, hc.z - R * 1.6)]
+                br = skin_mesh(f"{sp['name']}_braid{sx}", pts, [(0, 1)],
+                               [(R * 0.16, R * 0.16), (R * 0.09, R * 0.09)], self.coll, root=0)
+                br.data.materials.append(hm)
+                bone_parent(br, self.arm, 'head')
 
     # --- clothes -----------------------------------------------------------------------
     def build_clothes(self):
@@ -389,8 +498,12 @@ class Character:
         top = J['chest'].z + 0.07 * k
         bot = sp.get('coat_len', 0.32) * k
         w = sp.get('build', 1.0)
-        ring = [(top, 0.235, 0.14), (J['chest'].z, 0.215, 0.14), (J['spine'].z, 0.18, 0.13),
-                (J['pelvis'].z, 0.20, 0.145), (0.70 * k, 0.24, 0.17), (bot, 0.29, 0.21)]
+        ring = [(J['neck'].z - 0.005 * k, 0.11, 0.09), (top, 0.235, 0.14),
+                (J['chest'].z, 0.215, 0.14), (J['spine'].z, 0.18, 0.13),
+                (J['pelvis'].z, 0.20, 0.145), (0.70 * k, 0.24, 0.17)]
+        ring = [r for r in ring if r[0] > bot + 0.06 * k]
+        flare = min(0.29, 0.20 + 0.09 * max(0.0, (J['pelvis'].z - bot) / (J['pelvis'].z - 0.32 * k)))
+        ring.append((bot, flare, flare * 0.72))
         pts, edges, radii = [], [], []
         for i, (z, rx, ry) in enumerate(ring):
             y = J['chest'].y if z >= J['spine'].z else 0
@@ -402,7 +515,7 @@ class Character:
         robe.data.materials.append(toon(sp['name'] + '_coat', coat, shade=0.6))
         self._skin_weights(robe)
         # sleeves
-        for s in 'LR':
+        for s in ('LR' if sp.get('sleeves', True) else ''):
             pts = [J['shoulder.' + s] * 0.5 + J['upperarm.' + s] * 0.5, J['elbow.' + s], J['wrist.' + s] + (J['wrist.' + s] - J['elbow.' + s]) * 0.08]
             sl = skin_mesh(f"{sp['name']}_sleeve.{s}", pts, [(0, 1), (1, 2)],
                            [(0.08 * k, 0.08 * k), (0.064 * k, 0.064 * k), (0.062 * k, 0.062 * k)],
