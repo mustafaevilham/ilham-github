@@ -142,41 +142,101 @@ def stand(pos, heading, old=False, left='down', right=None, look=(0, 0), lean=0.
         set_arms(p, left, right)
         p.add('head', x=look[1], y=look[0])
         p.add('spine', x=lean)
+        w = math.sin(2 * math.pi * t / 6.5)             # slow weight shift
+        p.add('root', z=1.2 * w).add('spine', z=-0.9 * w).add('chest', z=-0.5 * w)
+        p.add('thigh.L', x=0.8 * w).add('thigh.R', x=-0.8 * w)
         return p
     return fn
 
 
+CUR_K = 1.0      # scale of the character being evaluated (set by Actor._eval)
+
+
+def _smoother(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * t * (t * (6 * t - 15) + 10)
+
+
 def walk(p0, p1, dur, cycle=1.1, old=False, left='swing', right='swing', thigh=18, knee=38,
          armswing=14, run=False):
+    """Walk from p0 to p1 in dur seconds. The step phase follows the distance actually
+    covered (feet do not skate), the body accelerates from rest and slows down to a stop,
+    and the legs settle into a standing pose when the walker arrives."""
     p0, p1 = Vector(p0), Vector(p1)
     d = p1 - p0
-    heading = math.degrees(math.atan2(d.x, -d.y))
+    D = d.length
+    heading = math.degrees(math.atan2(d.x, -d.y)) if D > 1e-4 else 0.0
+    cfg = {'in': True, 'out': True}       # start from rest / come to a stop (set by bake)
+    T = min(0.7 if not run else 0.45, dur / 3.0) if dur > 0 else 0.0
+
+    def prof():
+        ti = T if cfg['in'] else 0.0
+        to = T if cfg['out'] else 0.0
+        vmax = D / max(1e-3, dur - ti / 2 - to / 2) if dur > 0 else 0.0
+        return ti, to, vmax
+
+    def dist(t):                          # distance covered at time t (trapezoid speed)
+        ti, to, vmax = prof()
+        if dur <= 0 or t >= dur:
+            return D
+        if t <= 0:
+            return 0.0
+        if t < ti:
+            return vmax * t * t / (2 * ti)
+        if t <= dur - to:
+            return vmax * (t - ti / 2)
+        r = dur - t
+        return D - vmax * r * r / (2 * to)
+
+    def speed(t):
+        ti, to, vmax = prof()
+        if dur <= 0 or t < 0 or t > dur:
+            return 0.0
+        if ti and t < ti:
+            return vmax * t / ti
+        if to and t > dur - to:
+            return vmax * (dur - t) / to
+        return vmax
 
     def fn(t):
-        u = min(1.0, t / dur) if dur > 0 else 1.0
-        pos = p0 + d * u
+        vmax = prof()[2]
+        k = CUR_K
+        L = 0.86 * k                                     # hip-to-ankle length
+        natural = 5.5 * L * math.sin(math.radians(thigh))  # ground per cycle (calibrated on the rig)
+        want = max(1e-3, vmax * cycle)                   # what the requested cadence needs
+        amp = max(0.55, min(1.7, want / natural)) if vmax > 0 else 1.0
+        stride = natural * amp
+        s = dist(t)
+        pos = p0 + (d * (s / D) if D > 1e-4 else Vector())
         p = base(pos, heading, old)
-        th = 2 * math.pi * t / cycle
-        p.rootloc = -0.022 * abs(math.cos(th)) * (2.0 if run else 1.0)
-        p.set('root', y=4 * math.sin(th), z=2 * math.sin(th))
-        p.add('spine', x=(10 if run else 0), y=-5 * math.sin(th))
-        p.add('chest', y=-3 * math.sin(th))
-        p.add('head', x=1.5 * math.cos(2 * th), y=2 * math.sin(th))
+        e = _smoother(speed(t) / vmax * 1.6) if vmax > 0 else 0.0   # step size envelope
+        th = 2 * math.pi * s / stride
+        a_th = thigh * amp * e
+        a_kn = knee * min(1.4, amp) * e
+        p.rootloc = -0.022 * k * abs(math.cos(th)) * (2.0 if run else 1.0) * e
+        p.add('spine', z=2.0 * math.sin(th) * e)      # sway above the hips (feet stay planted)
+        p.add('spine', x=(10 if run else 2 * amp) * e, y=-5 * math.sin(th) * e)
+        p.add('chest', y=-3 * math.sin(th) * e)
+        p.add('head', x=1.5 * math.cos(2 * th) * e, y=2.5 * math.sin(th) * e)
         for side, off in (('L', 0.0), ('R', math.pi)):
             a = th + off
             sw = math.sin(a)
-            flex = knee * max(0.0, math.cos(a)) ** 1.5 + 6
-            p.set('thigh.' + side, x=thigh * sw + 4)
-            p.set('shin.' + side, x=-flex)
-            p.set('foot.' + side, x=-(thigh * sw + 4) * 0.6 + flex * 0.55)
+            flex = a_kn * max(0.0, math.cos(a)) ** 1.5 + 6 * e
+            p.set('thigh.' + side, x=a_th * sw + 2 + 2 * e)
+            p.set('shin.' + side, x=-flex - 4 * (1 - e))
+            # foot stays flat-ish on the ground while planted, toe lifts in the swing
+            p.set('foot.' + side, x=-(a_th * sw) * 0.6 + flex * 0.55 + 2 * (1 - e))
             mode = left if side == 'L' else right
             if mode == 'swing':
                 S = 1 if side == 'L' else -1
-                p.set('upperarm.' + side, x=-armswing * sw + 4, z=S * 6)
-                p.set('forearm.' + side, x=(70 if run else 18) + 10 * max(0.0, -sw))
+                lag = math.sin(a - 0.35)                 # forearm follows the upper arm
+                p.set('upperarm.' + side, x=-armswing * min(1.3, amp) * sw * e + 3, z=S * 6)
+                p.set('forearm.' + side, x=15 + ((55 if run else 6) + 12 * max(0.0, -lag)) * e)
+                p.set('hand.' + side, x=5 + 6 * max(0.0, -lag) * e)
             else:
                 set_arm(p, side, mode)
         return p
+    fn.cfg = cfg
     return fn
 
 
@@ -260,6 +320,8 @@ def gesture(base_fn, fn_mod):
         p = base_fn(t)
         fn_mod(p, t)
         return p
+    if hasattr(base_fn, 'cfg'):
+        fn.cfg = base_fn.cfg
     return fn
 
 
@@ -271,6 +333,52 @@ def cycle_arm(side, a, b, period):
         S = 1 if side == 'L' else -1
         arms(p, side, upper=lerp(pa[0], pb[0], u), out=lerp(pa[1], pb[1], u),
              fore=lerp(pa[2], pb[2], u), hand=lerp(pa[3], pb[3], u))
+    return mod
+
+
+def beats(seed=0, every=(1.0, 2.2), length=(0.55, 0.95), span=200.0):
+    """Irregular smooth accents (0..1) like the beats of a speaking hand: each one rises
+    and falls softly; the pauses between them vary."""
+    import random
+    r = random.Random(seed)
+    ev, t = [], r.uniform(0.1, 0.8)
+    while t < span:
+        ev.append((t, r.uniform(*length), r.uniform(0.6, 1.0)))
+        t += r.uniform(*every)
+
+    def b(t):
+        v = 0.0
+        for t0, L, h in ev:
+            if t0 <= t < t0 + L:
+                v = max(v, h * math.sin(math.pi * (t - t0) / L) ** 2)
+            elif t0 > t:
+                break
+        return v
+    return b
+
+
+def talk_gesture(side='R', amp=1.0, seed=0, nod=True):
+    """fn_mod: a speaking person's hand rises a little on the stressed words and settles
+    again; the head nods gently with it. Calm, not a constant waving."""
+    b = beats(seed)
+    S = 1 if side == 'L' else -1
+
+    def mod(p, t):
+        v = b(t) * amp
+        p.add('upperarm.' + side, x=10 * v, z=S * 5 * v)
+        p.add('forearm.' + side, x=20 * v)
+        p.add('hand.' + side, x=-10 * v)
+        if nod:
+            p.add('head', x=3.5 * v, y=2.0 * math.sin(2 * math.pi * t / 4.3 + seed))
+    return mod
+
+
+def body_beats(bone='spine', amp=5.0, offset=0.0, seed=0, every=(0.5, 1.1), length=(0.35, 0.6)):
+    """fn_mod: soft irregular movements of the body (laughing, sobbing)."""
+    b = beats(seed, every, length)
+
+    def mod(p, t):
+        p.add(bone, x=offset + amp * b(t))
     return mod
 
 
@@ -308,11 +416,13 @@ class Actor:
         return min(range(len(self.items)), key=lambda i: self.items[i][0]) if self.items else None
 
     def _eval(self, i, f):
+        global CUR_K
+        CUR_K = self.ch.k
         f0, f1, fn = self.items[i]
         return fn((min(max(f, f0), f1) - f0) / self.fps)
 
     def pose_at(self, f, fade=None):
-        fade = fade if fade is not None else int(0.35 * self.fps)
+        fade = fade if fade is not None else int(0.6 * self.fps)
         i = self._active(f)
         if i is None:
             return None
@@ -321,7 +431,7 @@ class Actor:
         if f0 <= f < f0 + fade and f0 > 1:
             j = self._active(f0 - 1)
             if j is not None and j != i:
-                cur = blend(self._eval(j, f), cur, ease((f - f0) / fade))
+                cur = blend(self._eval(j, f), cur, _smoother((f - f0) / fade))
         return cur
 
     def _shadow(self):
@@ -375,6 +485,10 @@ class Actor:
             for i, v in enumerate(e):
                 env[tf0 + i] = max(env.get(tf0 + i, 0.0), float(v))
         ph = [rnd.uniform(0, 6.28) for _ in range(6)]
+        for i0, i1, fn in self.items:      # walks cut at the shot edges keep walking
+            if hasattr(fn, 'cfg'):
+                fn.cfg['in'] = i0 > f0 + 1
+                fn.cfg['out'] = i1 < f1 - 1
         for f in range(f0, f1 + 1):
             p = self.pose_at(f)
             if p is None:

@@ -262,14 +262,63 @@ def sheep(loc=(0, 0, 0), seed=0):
              segments=12, ring_count=8)
     h.scale = (0.8, 1.2, 0.9)
     parts.append(h)
-    for x in (-0.1, 0.1):
-        for y in (-0.22, 0.22):
-            parts.append(_new(bpy.ops.mesh.primitive_cylinder_add, 'l', dark, radius=0.025, depth=0.45,
-                              location=(x, y, 0.22), vertices=8))
     for p in parts:
         bpy.context.view_layer.update(); _bake(p)
         p.data.transform(Matrix.Translation(p.location)); p.location = (0, 0, 0)
-    return _finish(_join(parts, f'sheep{seed}'), loc)
+    body = _finish(_join(parts, f'sheep{seed}'), loc)
+    legs = []
+    for x in (-0.1, 0.1):
+        for y in (-0.22, 0.22):   # legs pivot at the hip so they can swing
+            lg = _new(bpy.ops.mesh.primitive_cylinder_add, 'l', dark, radius=0.025, depth=0.45,
+                      location=(0, 0, -0.225), vertices=8)
+            bpy.context.view_layer.update(); _bake(lg)
+            lg.data.transform(Matrix.Translation(lg.location)); lg.location = (0, 0, 0)
+            lg.parent = body
+            lg.location = (x, y, 0.45)
+            lg['phase'] = (0.0 if (x < 0) == (y < 0) else math.pi)   # diagonal pairs
+            legs.append(lg)
+    return body
+
+
+def animate_herd_animal(ob, path, f0, f1, fps, seed=0, step=0.55, graze=True):
+    """Walk an animal (with .legs) along path(u)->Vector for u in 0..1 between frames
+    f0..f1: legs swing with the distance covered, the body bobs, and it stops now and
+    then to graze (head down) before walking on."""
+    import random as _r
+    rnd = _r.Random(seed)
+    n = f1 - f0
+    # speed profile: walk with a few pauses (0 = stopped), smoothed
+    w = []
+    while len(w) < n + 1:
+        if graze and rnd.random() < 0.35:
+            w += [0.0] * int(rnd.uniform(0.6, 1.4) * fps)
+        w += [1.0] * int(rnd.uniform(1.2, 2.5) * fps)
+    w = w[:n + 1]
+    k = max(1, int(0.25 * fps))
+    sm = [sum(w[max(0, i - k):i + k + 1]) / len(w[max(0, i - k):i + k + 1]) for i in range(n + 1)]
+    cum = [0.0]
+    for v in sm[1:]:
+        cum.append(cum[-1] + v)
+    tot = cum[-1] or 1.0
+    base_rz = ob.rotation_euler.z
+    L = 0.0
+    prev = path(0.0)
+    for i in range(n + 1):
+        f = f0 + i
+        u = cum[i] / tot
+        pos = path(u)
+        L += (pos - prev).length
+        prev = pos
+        ph = 2 * math.pi * L / step
+        mv = sm[i]
+        ob.location = pos + Vector((0, 0, 0.025 * abs(math.sin(ph)) * mv))
+        ob.rotation_euler = (math.radians(4 * (1 - mv) if graze else 0) + math.radians(1.5 * math.sin(ph) * mv),
+                             math.radians(2.0 * math.sin(ph) * mv), base_rz)
+        ob.keyframe_insert('location', frame=f)
+        ob.keyframe_insert('rotation_euler', frame=f)
+        for lg in [c for c in ob.children if 'phase' in c]:
+            lg.rotation_euler = (math.radians(24 * math.sin(ph + lg['phase']) * mv), 0, 0)
+            lg.keyframe_insert('rotation_euler', frame=f)
 
 
 def cow(loc=(0, 0, 0)):

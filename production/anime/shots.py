@@ -8,6 +8,8 @@ Headings: 0 faces the camera, 180 faces away, 90 faces screen-right, -90 screen-
 import math
 import random
 
+from mathutils import Vector
+
 import acting as A
 import cast as C
 import props as P
@@ -26,11 +28,17 @@ def chatter(S, act, t0, t1, seed=0, strength=0.7):
     """Silent speech: the mouth moves as if talking (no voice of its own)."""
     r = random.Random(seed)
     f0, f1 = S.frame(t0), S.frame(t1)
-    env, v = [], 0.0
+    step = max(2, int(S.fps * 0.14))
+    keys = [r.choice([0.05, 0.3, 0.6, 0.85, 0.45]) * strength for _ in range((f1 - f0) // step + 2)]
+    for j in range(len(keys)):          # breathing pauses between phrases
+        if r.random() < 0.12:
+            keys[j] = 0.0
+    env = []
     for i in range(f1 - f0):
-        if i % max(1, int(S.fps * 0.13)) == 0:
-            v = r.choice([0.0, 0.3, 0.6, 0.9, 0.5]) * strength
-        env.append(v)
+        j, u = divmod(i, step)
+        u = u / step
+        u = u * u * (3 - 2 * u)
+        env.append(keys[j] + (keys[j + 1] - keys[j]) * u)
     act.talk(f0, env)
 
 
@@ -182,11 +190,11 @@ def s11(S):
     w.do(F(S, 0.45), S.N, A.stand(wp, -55, old=True, left='sack'))
     mu = S.person(C.MUROD)
     mp = S.at(0.44, 0.86)
-    mu.do(1, S.N, A.gesture(A.stand(mp, 50, right='point'), lambda p, t: p.add('head', z=6 * math.sin(t * 9))))
+    mu.do(1, S.N, A.gesture(A.stand(mp, 50, right='point'), A.talk_gesture('R', 0.8, seed=11)))
     chatter(S, mu, 0.1, 0.9, seed=3, strength=1.0)
     for i, (k, kp) in enumerate(kids(S, 3, (0.47, 0.84, 0.05), 11)):
         k.do(1, S.N, A.gesture(A.stand(kp, 40, right='point' if i % 2 else 'face'),
-                               lambda p, t, i=i: p.add('spine', x=-6 + 6 * math.sin(t * 10 + i))))
+                               A.body_beats('spine', -6, 0, seed=40 + i)))
         chatter(S, k, 0.0, 1.0, seed=10 + i, strength=0.9)
 
 
@@ -219,17 +227,16 @@ def s13(S):
 
 @shot(14)
 def s14(S):
-    S.location('L6').watch(0.71, 0.76, 1.0, 2.1, 2.3)
+    S.location('L6').watch(0.66, 0.78, 1.0, 2.1, 2.3)
     w = S.person(C.WALI)
     w.ch.add_sack('L')
-    a, b = S.at(0.70, 0.64), S.at(0.74, 0.80)
-    w.do(1, S.N, A.walk(a, b, S.seconds, cycle=1.3, old=True, left='sack'))
+    a, b = S.at(0.665, 0.68), S.at(0.69, 0.86)     # down the middle of the lane
     w.do(1, S.N, A.gesture(A.walk(a, b, S.seconds, cycle=1.3, old=True, left='sack'),
                            lambda p, t: p.add('head', x=14)))
     for i in range(3):
         wm = S.person(C.villager(20 + i, female=True))
-        p0 = S.at(0.66 + 0.04 * i, 0.70 + 0.02 * i)
-        p1 = S.at(0.58 + 0.03 * i, 0.66)
+        p0 = S.at(0.625 + 0.025 * i, 0.73 + 0.02 * i)
+        p1 = S.at(0.63 + 0.02 * i, 0.67)
         wm.do(1, F(S, 0.25 + 0.05 * i), A.stand(p0, 30))
         wm.do(F(S, 0.3 + 0.05 * i), S.N, A.walk(p0, p1, (S.N - F(S, 0.3 + 0.05 * i)) / S.fps, cycle=0.9))
 
@@ -238,10 +245,10 @@ def s14(S):
 def s15(S):
     S.location('L5', window=win((0, 0.5, 0.55, 1.05), (1, 0.5, 0.55, 1.15)))
     # rows of men at the front, kneeling, facing the mihrab (away from camera)
-    for row, v in enumerate((0.62, 0.65)):
+    for row, v in enumerate((0.745, 0.775)):
         for i in range(6):
             m = S.person(C.villager(30 + row * 6 + i))
-            p = S.at(0.36 + 0.055 * i, v)
+            p = S.at(0.385 + 0.046 * i + 0.012 * row, v)
             m.do(1, S.N, A.kneel(p, 180, k=m.ch.k, sit_back=True, left='lap'))
     w = S.person(C.WALI)
     wp = S.at(0.50, 0.86)
@@ -274,11 +281,9 @@ def s17(S):
         sp = P.sheep((0, 0, 0), seed=i)
         u0 = 0.18 + r.uniform(0, 0.12)
         v0 = 0.88 + r.uniform(-0.03, 0.04)
-        p0, p1 = S.at(u0, v0), S.at(u0 + 0.45, v0 + r.uniform(-0.02, 0.02))
-        sp.rotation_euler = (0, 0, math.radians(90))
-        for f, p in ((1, p0), (S.N, p1)):
-            sp.location = p
-            sp.keyframe_insert('location', frame=f)
+        p0, p1 = Vector(S.at(u0, v0)), Vector(S.at(u0 + 0.30, v0 + r.uniform(-0.02, 0.02)))
+        sp.rotation_euler = (0, 0, math.atan2(-(p1 - p0).x, (p1 - p0).y) + math.pi)
+        P.animate_herd_animal(sp, lambda u, a=p0, b=p1: a.lerp(b, u), 1, S.N, S.fps, seed=i)
 
 
 @shot(18)
@@ -326,7 +331,7 @@ def s21(S):
         elif i == 2:
             m.do(1, F(S, 0.3), A.stand(p, -20))
             m.do(F(S, 0.4), S.N, A.gesture(A.stand(p, 150, right='point'),
-                                           lambda q, t: q.add('forearm.R', x=30 * math.sin(t * 8))))
+                                           A.talk_gesture('R', 1.0, seed=21)))
         else:
             m.do(1, S.N, A.stand(p, 10 * (i - 1), look=(25 * (1 if i == 0 else -1), 0)))
 
@@ -338,8 +343,8 @@ def s22(S):
     m2 = S.person(C.villager(61))
     p1, p2 = S.at(0.45, 0.87), S.at(0.51, 0.88)
     m1.do(1, S.N, A.gesture(A.stand(p1, 60, left='ghost', right='ghost'),
-                            lambda q, t: q.add('spine', x=4 * math.sin(t * 12))))
-    m2.do(1, S.N, A.gesture(A.stand(p2, -60), lambda q, t: q.add('spine', x=-8 + 6 * math.sin(t * 14))))
+                            A.body_beats('spine', 4, 0, seed=22)))
+    m2.do(1, S.N, A.gesture(A.stand(p2, -60), A.body_beats('spine', 6, -8, seed=23)))
     chatter(S, m1, 0, 1, seed=22, strength=1.0)
     chatter(S, m2, 0, 1, seed=23, strength=1.0)
     b = S.person(C.SHEPHERD)
@@ -357,10 +362,10 @@ def s23(S):
 
 @shot(24)
 def s24(S):
-    S.location('L6', window=win((0, 0.80, 0.64, 2.2), (1, 0.80, 0.64, 2.35)))
+    S.location('L6', window=win((0, 0.68, 0.66, 2.2), (1, 0.68, 0.66, 2.35)))
     im = S.person(C.IMAM)
     me = S.person(C.villager(70))
-    pi, pm = S.at(0.76, 0.86), S.at(0.86, 0.80)
+    pi, pm = S.at(0.63, 0.86), S.at(0.72, 0.83)
     cl = P.cloth((pm[0] - 0.3, pm[1] - 0.2, 0.9))
     co = P.coins((pi[0] + 0.2, pi[1] - 0.2, 1.0))
     im.do(1, F(S, 0.25), A.stand(pi, 70, right='hold'))
@@ -382,7 +387,7 @@ def s25(S):
     t1, t2 = S.person(C.TRAVELER1), S.person(C.TRAVELER2)
     pi, p1, p2 = S.at(0.40, 0.82), S.at(0.50, 0.84), S.at(0.56, 0.82)
     im.do(1, S.N, A.gesture(A.stand(pi, 70, right='give'),
-                            lambda q, t: q.add('forearm.R', x=12 * math.sin(t * 4))))
+                            A.talk_gesture('R', 0.7, seed=25)))
     chatter(S, im, 0.05, 0.6, seed=25)
     bags = []
     for t_, p, i in ((t1, p1, 0), (t2, p2, 1)):
@@ -695,7 +700,7 @@ def s47(S):
                              look=(0, 18)))
     mu = S.person(C.MUROD)
     mu.do(1, S.N, A.gesture(A.kneel(S.at(0.56, 0.93), 180, k=mu.ch.k, sit_back=True, left='face', right='face'),
-                            lambda q, t: q.add('spine', x=4 * math.sin(t * 7))))
+                            A.body_beats('spine', 5, 0, seed=56, every=(0.9, 1.8), length=(0.5, 0.8))))
     P.mound(S.at(*GRAVE), 2.3, 80)
 
 
