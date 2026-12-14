@@ -37,7 +37,7 @@ def sun(direction_to_light, strength=3.0):
     toon.set_key(direction_to_light)
     ld = bpy.data.lights.new('sun', 'SUN')
     ld.energy = strength
-    ld.angle = math.radians(6)
+    ld.angle = math.radians(2.5)
     ob = bpy.data.objects.new('sun', ld)
     bpy.context.scene.collection.objects.link(ob)
     v = Vector(direction_to_light).normalized()

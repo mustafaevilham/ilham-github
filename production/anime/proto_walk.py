@@ -28,12 +28,12 @@ ch = Character(WALI)
 ch.add_sack('L')
 an = Animator(ch, a.fps, seed=2)
 N = int(a.seconds * a.fps)
-an.walk(1, N, (1.1, 11.0, 0), (0.75, 2.8, 0), cycle=1.25, sack='L')
+an.walk(1, N, (1.3, 14.0, 0), (0.9, 8.2, 0), cycle=1.25, sack='L')
 an.blinks(1, N)
 # backdrop L2: horizon (lane vanishing point) at ~55% of the height
-cam = scene.camera((0.6, -2.5, 1.45), (0.6, 10.0, 1.45), lens=30, horizon=0.55)
-scene.aim(cam, (0.6, -2.5, 1.45), (0.6, 10.0, 1.45), f=1)
-scene.aim(cam, (0.5, -1.9, 1.45), (0.5, 10.0, 1.45), f=N)
+cam = scene.camera((0.6, -2.5, 2.8), (0.6, 10.0, 2.8), lens=30, horizon=0.55)
+scene.aim(cam, (0.6, -2.5, 2.8), (0.6, 10.0, 2.8), f=1)
+scene.aim(cam, (0.55, -2.2, 2.8), (0.55, 10.0, 2.8), f=N)
 sc.frame_start, sc.frame_end = 1, N
 sc.render.filepath = a.out.rstrip('/') + '/f'
 if a.frame:
