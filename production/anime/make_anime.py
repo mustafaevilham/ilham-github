@@ -84,6 +84,8 @@ def main():
                     help='Blender frame rate; each frame is shown twice in the 120 fps film')
     ap.add_argument('--render-only-until', type=float, default=0,
                     help='unix time: stop rendering new shots after this (resume later)')
+    ap.add_argument('--lead', type=float, default=LEAD, help='silence before each scene (s)')
+    ap.add_argument('--gap', type=float, default=GAP, help='silence after each scene (s)')
     o = ap.parse_args()
     a, b = map(int, o.scenes.split('-'))
     scenes = list(range(a, b + 1))
@@ -101,7 +103,7 @@ def main():
             run(['ffmpeg', '-y', '-v', 'error', '-i', src, '-af',
                  'silenceremove=stop_periods=-1:stop_duration=1.1:stop_threshold=-42dB:stop_silence=0.9,'
                  'aresample=48000', '-ac', '1', dst])
-        d = LEAD + dur(dst) + GAP
+        d = o.lead + dur(dst) + o.gap
         parts.append((dst, d))
         lo, hi = SCENE_SHOTS[s]
         mt = md_times()
@@ -117,7 +119,7 @@ def main():
     inputs, fl = [], []
     for i, (p, d) in enumerate(parts):
         inputs += ['-i', p]
-        fl.append(f'[{i}]adelay={int(LEAD * 1000)},apad,atrim=0:{d:.4f}[a{i}]')
+        fl.append(f'[{i}]adelay={int(o.lead * 1000)},apad,atrim=0:{d:.4f}[a{i}]')
     fl.append(''.join(f'[a{i}]' for i in range(len(parts))) + f'concat=n={len(parts)}:v=0:a=1,loudnorm=I=-16:TP=-1.5[n]')
     narr = os.path.join(aud_dir, 'narration.wav')
     run(['ffmpeg', '-y', '-v', 'error', *inputs, '-filter_complex', ';'.join(fl), '-map', '[n]',
