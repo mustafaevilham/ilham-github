@@ -93,7 +93,7 @@ def s04(S):
 @shot(5)
 def s05(S):
     # the lamp flame on the desk
-    S.location('L1', window=win((0, 0.82, 0.34, 4.5), (1, 0.82, 0.34, 5.2)), blur=0.0, ground=False)
+    S.location('L1', window=win((0, 0.85, 0.50, 4.6), (1, 0.85, 0.50, 5.4)), blur=0.0)
 
 
 # ---------------------------------------------------------------- the village wakes
@@ -146,17 +146,17 @@ def s09(S):
 
 @shot(10)
 def s10(S):
-    S.location('L2', window=win((0, 0.30, 0.62, 2.4), (1, 0.31, 0.62, 2.6)))
+    S.location('L2').watch(0.45, 0.90, 1.2, 2.3, 2.45)
     w1 = S.person(C.villager(5, female=True))
     w2 = S.person(C.villager(6, female=True))
-    p1, p2 = S.at(0.26, 0.80), S.at(0.33, 0.80)
+    p1, p2 = S.at(0.42, 0.90), S.at(0.48, 0.905)
     w1.do(1, S.N, A.stand(p1, 50, left='down', right='face', look=(20, 0), lean=6))
     w2.do(1, S.N, A.stand(p2, -40, look=(-25, 0)))
     chatter(S, w1, 0.05, 0.6, seed=1, strength=0.5)
     chatter(S, w2, 0.6, 0.95, seed=2, strength=0.5)
     wa = S.person(C.WALI)
     wa.ch.add_sack('L')
-    a, b = S.at(0.20, 0.66), S.at(0.42, 0.66)
+    a, b = S.at(0.38, 0.70), S.at(0.56, 0.70)
     wa.do(1, S.N, A.walk(a, b, S.seconds, cycle=1.25, old=True, left='sack'))
 
 
@@ -174,17 +174,17 @@ def kids(S, n, area, seed):
 
 @shot(11)
 def s11(S):
-    S.location('L2', window=win((0, 0.50, 0.62, 1.8), (1, 0.50, 0.62, 1.95)))
+    S.location('L2').watch(0.52, 0.80, 0.9, 1.9, 2.0)
     w = S.person(C.WALI)
     w.ch.add_sack('L')
-    wp = S.at(0.62, 0.74)
+    wp = S.at(0.60, 0.76)
     w.do(1, F(S, 0.4), A.walk(S.at(0.58, 0.69), wp, F(S, 0.4) / S.fps, cycle=1.25, old=True, left='sack'))
     w.do(F(S, 0.45), S.N, A.stand(wp, -55, old=True, left='sack'))
     mu = S.person(C.MUROD)
-    mp = S.at(0.40, 0.80)
+    mp = S.at(0.44, 0.86)
     mu.do(1, S.N, A.gesture(A.stand(mp, 50, right='point'), lambda p, t: p.add('head', z=6 * math.sin(t * 9))))
     chatter(S, mu, 0.1, 0.9, seed=3, strength=1.0)
-    for i, (k, kp) in enumerate(kids(S, 3, (0.36, 0.78, 0.07), 11)):
+    for i, (k, kp) in enumerate(kids(S, 3, (0.47, 0.84, 0.05), 11)):
         k.do(1, S.N, A.gesture(A.stand(kp, 40, right='point' if i % 2 else 'face'),
                                lambda p, t, i=i: p.add('spine', x=-6 + 6 * math.sin(t * 10 + i))))
         chatter(S, k, 0.0, 1.0, seed=10 + i, strength=0.9)
@@ -192,23 +192,23 @@ def s11(S):
 
 @shot(12)
 def s12(S):
-    S.location('L2', window=win((0, 0.55, 0.62, 1.9), (1, 0.55, 0.64, 2.05)))
+    S.location('L2').watch(0.54, 0.80, 1.0, 1.9, 2.05)
     w = S.person(C.WALI)
-    wp = S.at(0.56, 0.76)
+    wp = S.at(0.58, 0.77)
     st = P.stone((wp[0] - 0.15, wp[1] - 0.45, 0.04))
     w.do(1, F(S, 0.15), A.stand(wp, -20, old=True))
     w.do(F(S, 0.2), F(S, 0.45), A.bend(wp, -20, depth=1.0, old=True, right='reach'))
     w.do(F(S, 0.55), S.N, A.stand(wp, -20, old=False, right='up'))
     w.hold(F(S, 0.40), S.N, st, 'hand.R')
-    for i, (k, kp) in enumerate(kids(S, 4, (0.40, 0.74, 0.08), 12)):
-        away = S.at(0.12 + 0.06 * i if i % 2 else 0.30 + 0.1 * i, 0.70 - 0.01 * i)
+    for i, (k, kp) in enumerate(kids(S, 4, (0.49, 0.84, 0.05), 12)):
+        away = S.at(0.30 + 0.12 * i if i % 2 else 0.42 - 0.08 * i, 0.74 - 0.01 * i)
         k.do(1, F(S, 0.45), A.stand(kp, 40))
         k.do(F(S, 0.5), S.N, A.run(kp, away, (S.N - F(S, 0.5)) / S.fps))
 
 
 @shot(13)
 def s13(S):
-    S.location('L2', window=win((0, 0.56, 0.52, 3.4), (1, 0.56, 0.52, 3.7)), blur=2.0)
+    S.location('L2', blur=2.0).framing(0.56, 0.76, 1.66, 0.42, 0.82)
     w = S.person(C.WALI)
     wp = S.at(0.56, 0.76)
     st = P.stone((wp[0], wp[1], 1.5))
@@ -219,7 +219,7 @@ def s13(S):
 
 @shot(14)
 def s14(S):
-    S.location('L6', window=win((0, 0.66, 0.58, 1.5), (1, 0.70, 0.60, 1.6)))
+    S.location('L6').watch(0.71, 0.76, 1.0, 2.1, 2.3)
     w = S.person(C.WALI)
     w.ch.add_sack('L')
     a, b = S.at(0.70, 0.64), S.at(0.74, 0.80)
@@ -250,7 +250,7 @@ def s15(S):
 
 @shot(16)
 def s16(S):
-    S.location('L5', window=win((0, 0.5, 0.42, 3.0), (1, 0.5, 0.42, 3.3)), blur=3.0)
+    S.location('L5', blur=3.0).framing(0.5, 0.80, 1.1, 0.6, 0.92)
     w = S.person(C.WALI)
     wp = S.at(0.5, 0.80)
     w.do(1, S.N, A.gesture(A.kneel(wp, 0, k=w.ch.k, sit_back=True, left='pray'),
@@ -283,7 +283,7 @@ def s17(S):
 
 @shot(18)
 def s18(S):
-    S.location('L3', window=win((0, 0.43, 0.66, 2.6), (1, 0.43, 0.66, 2.8)), blur=1.0)
+    S.location('L3', blur=1.0).watch(0.43, 0.84, 0.9, 2.6, 2.8)
     b = S.person(C.SHEPHERD)
     p = S.at(0.43, 0.84)
     b.do(1, S.N, A.stand(p, 180, right='face', lean=10, look=(0, 8)))
@@ -302,7 +302,7 @@ def s19(S):
 
 @shot(20)
 def s20(S):
-    S.location('L2', window=win((0, 0.5, 0.58, 1.3), (1, 0.5, 0.60, 1.5)))
+    S.location('L2', window=win((0, 0.52, 0.66, 1.6), (1, 0.50, 0.70, 1.9)))
     b = S.person(C.SHEPHERD)
     a, z = S.at(0.55, 0.66), S.at(0.48, 0.92)
     b.do(1, S.N, A.run(a, z, S.seconds, left='up', right='up'))
@@ -316,8 +316,8 @@ def s20(S):
 
 @shot(21)
 def s21(S):
-    S.location('L2', window=win((0, 0.5, 0.62, 2.0), (1, 0.5, 0.62, 2.1)))
-    ps = [(0.40, 0.78), (0.48, 0.80), (0.57, 0.79), (0.64, 0.77)]
+    S.location('L2').watch(0.52, 0.87, 1.0, 2.0, 2.1)
+    ps = [(0.42, 0.86), (0.49, 0.88), (0.56, 0.87), (0.62, 0.85)]
     for i, (u, v) in enumerate(ps):
         m = S.person(C.villager(50 + i))
         p = S.at(u, v)
@@ -333,17 +333,17 @@ def s21(S):
 
 @shot(22)
 def s22(S):
-    S.location('L2', window=win((0, 0.42, 0.62, 2.0), (1, 0.42, 0.62, 2.1)))
+    S.location('L2').watch(0.50, 0.87, 1.0, 2.0, 2.1)
     m1 = S.person(C.villager(60))
     m2 = S.person(C.villager(61))
-    p1, p2 = S.at(0.36, 0.78), S.at(0.43, 0.79)
+    p1, p2 = S.at(0.45, 0.87), S.at(0.51, 0.88)
     m1.do(1, S.N, A.gesture(A.stand(p1, 60, left='ghost', right='ghost'),
                             lambda q, t: q.add('spine', x=4 * math.sin(t * 12))))
     m2.do(1, S.N, A.gesture(A.stand(p2, -60), lambda q, t: q.add('spine', x=-8 + 6 * math.sin(t * 14))))
     chatter(S, m1, 0, 1, seed=22, strength=1.0)
     chatter(S, m2, 0, 1, seed=23, strength=1.0)
     b = S.person(C.SHEPHERD)
-    b.do(1, S.N, A.stand(S.at(0.56, 0.84), -30, look=(0, 10)))
+    b.do(1, S.N, A.stand(S.at(0.60, 0.92), -30, look=(0, 10)))
 
 
 # ---------------------------------------------------------------- the imam
@@ -461,7 +461,7 @@ def s29(S):
 
 @shot(30)
 def s30(S):
-    S.location('L7', window=win((0, 0.55, 0.46, 3.6), (1, 0.55, 0.46, 3.9)), blur=3.0)
+    S.location('L7', blur=3.0).framing(0.55, 0.74, 1.62, 0.40, 0.82)
     d = S.person(C.DERVISH)
     p = S.at(0.55, 0.74)
     d.do(1, S.N, A.stand(p, 0, old=True, right='hold', look=(0, -18)))
@@ -501,7 +501,7 @@ def s32(S):
 
 @shot(33)
 def s33(S):
-    S.location('L7', window=win((0, 0.50, 0.52, 3.6), (1, 0.50, 0.53, 3.9)), blur=3.0)
+    S.location('L7', blur=3.0).framing(0.50, 0.80, 1.70, 0.55, 0.75)
     im = S.person(C.IMAM)
     p = S.at(0.50, 0.80)
     nb = P.notebook((0, 0, 0), open_=True)
@@ -554,19 +554,19 @@ def s36(S):
 
 @shot(37)
 def s37(S):   # memory, morning: the widow and her children see the mended roof
-    S.location('L2', grade='memory', window=win((0, 0.30, 0.66, 2.0), (1, 0.30, 0.64, 2.1)))
+    S.location('L2', grade='memory').watch(0.48, 0.90, 1.0, 2.2, 2.35)
     wd = S.person(C.WIDOW)
     g, b = S.person(C.WIDOW_GIRL), S.person(C.WIDOW_BOY)
     hm = P.hammer((0, 0, 0))
-    wd.do(1, S.N, A.stand(S.at(0.30, 0.82), 20, right='hold', left='face', look=(0, -25)))
+    wd.do(1, S.N, A.stand(S.at(0.48, 0.90), 20, right='hold', left='face', look=(0, -25)))
     wd.hold(1, S.N, hm, 'hand.R')
-    g.do(1, S.N, A.stand(S.at(0.25, 0.84), 10, left='up', look=(0, -30)))
-    b.do(1, S.N, A.stand(S.at(0.36, 0.84), -10, right='point', look=(0, -30)))
+    g.do(1, S.N, A.stand(S.at(0.43, 0.92), 10, left='up', look=(0, -30)))
+    b.do(1, S.N, A.stand(S.at(0.54, 0.92), -10, right='point', look=(0, -30)))
 
 
 @shot(38)
 def s38(S):
-    S.location('L9', grade='memory', window=win((0, 0.86, 0.60, 2.4), (1, 0.86, 0.60, 2.5)))
+    S.location('L9', grade='memory').framing(0.84, 0.86, 1.66, 0.9, 0.62)
     w = S.person(C.WALI)
     p = S.at(0.84, 0.86)
     pu = P.purse((0, 0, 0))
@@ -578,12 +578,12 @@ def s38(S):
 
 @shot(39)
 def s39(S):
-    S.location('L2', grade='memory', window=win((0, 0.24, 0.66, 1.9), (1, 0.25, 0.66, 2.0)))
+    S.location('L2', grade='memory').watch(0.50, 0.90, 1.0, 2.1, 2.25)
     la = S.person(C.LATIFA)
-    p = S.at(0.20, 0.82)
+    p = S.at(0.45, 0.90)
     la.do(1, F(S, 0.35), A.stand(p, 60, left='face', right='face'))
     la.do(F(S, 0.45), S.N, A.stand(p, 30, left='pray_high', right='pray_high', look=(0, -25)))
-    cw = P.cow(S.at(0.32, 0.80))
+    cw = P.cow(S.at(0.57, 0.91))
     cw.rotation_euler = (0, 0, math.radians(-70))
 
 
@@ -603,9 +603,9 @@ def s40(S):
 
 @shot(41)
 def s41(S):   # memory: Murod throws a stone, Wali is hit
-    S.location('L2', grade='memory', window=win((0, 0.50, 0.62, 1.8), (1, 0.50, 0.62, 1.9)))
+    S.location('L2', grade='memory').watch(0.52, 0.84, 1.0, 2.0, 2.1)
     mu, w = S.person(C.MUROD), S.person(C.WALI)
-    pm, pw = S.at(0.40, 0.80), S.at(0.60, 0.76)
+    pm, pw = S.at(0.44, 0.88), S.at(0.60, 0.80)
     st = P.stone((0, 0, 0), 0.04)
     mu.do(1, F(S, 0.25), A.stand(pm, 60, right='up'))
     mu.do(F(S, 0.3), S.N, A.stand(pm, 60, right='point'))
@@ -613,7 +613,7 @@ def s41(S):   # memory: Murod throws a stone, Wali is hit
     w.do(1, F(S, 0.45), A.stand(pw, -40, old=True, left='sack'))
     w.do(F(S, 0.5), S.N, A.stand(pw, -40, old=True, left='sack', right='face', look=(0, 10)))
     mu.hold(1, F(S, 0.32), st, 'hand.R')
-    a = S.at(0.60, 0.76, 1.55)
+    a = S.at(0.60, 0.80, 1.55)
     for f, loc in ((F(S, 0.33), None), (F(S, 0.46), a), (S.N, (a[0], a[1] - 0.4, 0.05))):
         if loc is None:
             continue
@@ -638,7 +638,7 @@ def s42(S):   # night memory in the poor room: thankful prayer with a bandaged h
 
 @shot(43)
 def s43(S):
-    S.location('L7', window=win((0, 0.55, 0.50, 2.6), (1, 0.55, 0.48, 2.8)), blur=2.0)
+    S.location('L7', blur=2.0).framing(0.55, 0.76, 1.62, 0.6, 0.78)
     d = S.person(C.DERVISH)
     d.do(1, S.N, A.stand(S.at(0.55, 0.76), 0, old=True, right='hold', look=(0, -30)))
 
@@ -701,7 +701,7 @@ def s47(S):
 
 @shot(48)
 def s48(S):   # the last page: a dried rose petal
-    S.location('L7', window=win((0, 0.50, 0.66, 4.2), (1, 0.50, 0.66, 4.6)), blur=4.0)
+    S.location('L7', blur=4.0).framing(0.50, 0.80, 1.70, 0.30, 0.66)
     im = S.person(C.IMAM)
     p = S.at(0.50, 0.80)
     im.do(1, S.N, A.stand(p, 0, left='hold', right='hold', look=(0, 25)))
@@ -726,7 +726,7 @@ def s49(S):   # memory: the little boy asks Wali a question by the bench
 
 @shot(50)
 def s50(S):
-    S.location('L3', grade='memory', window=win((0, 0.62, 0.56, 4.0), (1, 0.62, 0.56, 4.3)), blur=3.0)
+    S.location('L3', grade='memory', blur=3.0).framing(0.63, 0.80, 1.30, 0.45, 0.85)
     w = S.person(C.WALI)
     w.do(1, S.N, A.gesture(A.sit_chair(S.at(0.63, 0.80), -10, seat=0.45, k=w.ch.k, left='knees', lean=8),
                            lambda q, t: setattr(q, 'lids', 0.45)))
@@ -744,7 +744,7 @@ def s51(S):   # night: a rose on the threshold, the boy runs away happily
 
 @shot(52)
 def s52(S):
-    S.location('L3', grade='night', window=win((0, 0.43, 0.66, 2.6), (1, 0.43, 0.64, 2.9)), blur=1.0)
+    S.location('L3', grade='night', blur=1.0).framing(0.43, 0.80, 1.1, 0.9, 0.72)
     w = S.person(C.WALI)
     p = S.at(0.43, 0.80)
     rs = P.rose((p[0], p[1] - 0.25, 0.02))
@@ -757,7 +757,7 @@ def s52(S):
 
 @shot(53)
 def s53(S):   # morning: his still hand on the rug, holding a dried rose
-    S.location('L4', window=win((0, 0.56, 0.80, 3.6), (1, 0.56, 0.80, 3.9)), blur=2.0)
+    S.location('L4', window=win((0, 0.62, 0.80, 2.5), (1, 0.62, 0.80, 2.7)), blur=1.0)
     w = S.person(C.WALI)
     w.do(1, S.N, A.lie(S.at(0.66, 0.86), 70, k=w.ch.k))
     rs = P.rose((0, 0, 0), dried=True)
@@ -782,16 +782,16 @@ def s55(S):
 
 
 @shot(56)
-def s56(S):   # an old friend knocks; the two embrace
-    S.location('L2', window=win((0, 0.16, 0.74, 1.9), (1, 0.18, 0.74, 2.0)))
+def s56(S):   # an old friend comes to the door; the two embrace
+    S.location('L2').watch(0.50, 0.90, 1.0, 2.2, 2.35)
     a, b = S.person(C.villager(120)), S.person(C.villager(121))
-    door = S.at(0.15, 0.86)
-    pa = S.at(0.24, 0.88)
-    b.do(1, F(S, 0.35), A.stand(door, 180))
-    b.do(F(S, 0.4), S.N, A.stand(door, 60, left='give', right='give'))
-    a.do(1, F(S, 0.3), A.gesture(A.stand(pa, -70, right='point'), A.cycle_arm('R', 'point', 'give', 0.5)))
-    a.do(F(S, 0.4), F(S, 0.7), A.walk(pa, (door[0] + 0.45, door[1], 0), (F(S, 0.7) - F(S, 0.4)) / S.fps, cycle=1.0))
-    a.do(F(S, 0.72), S.N, A.stand((door[0] + 0.45, door[1], 0), -90, left='give', right='give'))
+    pb = S.at(0.46, 0.91)
+    pa0, pa1 = S.at(0.62, 0.88), S.at(0.505, 0.91)
+    b.do(1, F(S, 0.35), A.stand(pb, 60))
+    b.do(F(S, 0.4), S.N, A.stand(pb, 80, left='give', right='give'))
+    a.do(1, F(S, 0.55), A.walk(pa0, pa1, F(S, 0.55) / S.fps, cycle=1.0))
+    a.do(F(S, 0.6), S.N, A.stand(pa1, -80, left='give', right='give'))
+    chatter(S, b, 0.4, 0.7, seed=56, strength=0.6)
 
 
 @shot(57)

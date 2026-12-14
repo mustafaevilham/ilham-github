@@ -44,6 +44,27 @@ class Shot:
             scene.ground(200)
         return self
 
+    def on(self, u, v, ht=1.5):
+        """picture point at height ht (m) above the ground point (u, v): a window centre."""
+        return (u, v - (ht / self.st.h) * (v - self.st.hz))
+
+    def watch(self, u, v, ht, z0, z1=None, du=0.0, dv=0.0, blur=None):
+        """frame a person standing at (u, v): window centred at height ht, zoom z0 -> z1."""
+        cu, cv = self.on(u, v, ht)
+        z1 = z0 * 1.08 if z1 is None else z1
+        self.window = [(0.0, cu + du, cv + dv, z0), (1.0, cu + du, cv + dv, z1)]
+        if blur is not None:
+            self.blur = blur
+        return self
+
+    def framing(self, u, v, height=1.66, frac=0.45, center=0.86, push=1.08, du=0.0, blur=None):
+        """frame a person at (u, v): the window is frac of their height tall, centred at
+        center*height above the ground (0.86 = the face: a close-up; frac 0.8, centre 0.6:
+        a medium shot)."""
+        size = (v - self.st.hz) * (height / self.st.h)     # their height as picture fraction
+        z = 1.0 / max(0.05, frac * size)
+        return self.watch(u, v, center * height, z, z * push, du=du, blur=blur)
+
     def frame(self, t):
         """frame number at fraction t (0..1) of the shot."""
         return 1 + int(round(max(0.0, min(1.0, t)) * (self.N - 1)))
@@ -78,7 +99,17 @@ class Shot:
         return self.heading_to(p, (0, 0, p[2]))
 
     # --- finish ---------------------------------------------------------------------------
+    def _clamp_window(self):
+        """keep the camera window inside the picture (no black edges)."""
+        out = []
+        for t, cx, cy, z in self.window:
+            z = max(1.0, z)
+            h = 0.5 / z
+            out.append((t, min(max(cx, h), 1 - h), min(max(cy, h), 1 - h), z))
+        self.window = out
+
     def finish(self):
+        self._clamp_window()
         for act in self.actors:
             act.bake(1, self.N)
         cd = bpy.data.cameras.new('cam')

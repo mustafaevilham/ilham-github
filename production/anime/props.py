@@ -337,7 +337,7 @@ def chair(loc=(0, 0, 0), heading=0.0, seat=0.48):
 def mound(loc=(0, 0, 0), length=2.0, heading=0.0):
     ob = _new(bpy.ops.mesh.primitive_uv_sphere_add, 'mound', toon('earth', (0.42, 0.30, 0.20), shade=0.6),
               radius=1, segments=24, ring_count=12)
-    ob.scale = (0.75, length / 2, 0.30)
+    ob.scale = (0.75, length / 2, 0.42)
     _bake(ob)
     ob.rotation_euler = (0, 0, math.radians(heading))
     return _finish(ob, loc, 0.006)
