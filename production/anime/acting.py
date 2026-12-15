@@ -121,6 +121,7 @@ ARMS = {
     'reach':     (75, 8, 20, 10),         # reaching down/forward (bending)
     'rope':      (55, 10, 30, 0),         # lowering with ropes
     'shrug':     (10, 35, 70, -20),
+    'book':      (30, -14, 82, 0),        # both hands close together, holding a book open
 }
 
 
@@ -552,31 +553,205 @@ class Actor:
             v = min(1.0, sp + p.mouth)
             m.scale = (rest.x * (1 - 0.25 * v), rest.y, rest.z + v * R * 0.10)
             m.keyframe_insert('scale', frame=f)
-        # props
-        self._bake_props(f0, f1)
+        # props: baked for all actors together (bake_props), so they can pass between hands
 
-    def _bake_props(self, f0, f1):
-        import bpy
-        if not self.holds:
-            return
-        sc = bpy.context.scene
-        arm = self.ch.arm
-        props = {}
-        for h in self.holds:
-            props.setdefault(h[2].name, []).append(h)
-        for name, hs in props.items():
-            prop = hs[0][2]
-            rest = prop.matrix_world.copy()
-            last = rest
-            for f in range(f0, f1 + 1):
-                held = [h for h in hs if h[0] <= f <= h[1]]
-                if held:
-                    _, _, _, bone, off = held[0]
-                    sc.frame_set(f)
-                    pb = arm.pose.bones[bone]
-                    m = arm.matrix_world @ pb.matrix
-                    off = off if off is not None else Matrix.Translation((0, pb.length * 1.0, 0))
-                    last = m @ off
-                prop.matrix_world = last
-                prop.keyframe_insert('location', frame=f)
-                prop.keyframe_insert('rotation_euler', frame=f)
+
+def _hand_tip(arm, side):
+    pb = arm.pose.bones['hand.' + side]
+    return (arm.matrix_world @ pb.matrix) @ Vector((0, pb.length, 0))
+
+
+def held_matrix(act, bone, off):
+    """world matrix of a prop held by act on bone ('hands' = between both hands, turned
+    with the body) with the offset matrix off."""
+    arm = act.ch.arm
+    if bone == 'hands':
+        mid = (_hand_tip(arm, 'L') + _hand_tip(arm, 'R')) / 2
+        rot = arm.matrix_world.to_3x3().normalized().to_4x4()
+        m = Matrix.Translation(mid) @ rot
+        return m @ (off if off is not None else Matrix())
+    pb = arm.pose.bones[bone]
+    m = arm.matrix_world @ pb.matrix
+    return m @ (off if off is not None else Matrix.Translation((0, pb.length * 1.0, 0)))
+
+
+RESTS = {}     # prop name -> (Matrix world at rest, settle seconds): where a released prop goes
+
+
+def place(prop, loc, rot=(0.0, 0.0, 0.0), settle=0.3):
+    """When prop is let go, it settles to loc (rot: XYZ euler radians) instead of
+    staying in the air where the hand left it."""
+    RESTS[prop.name] = (Matrix.LocRotScale(Vector(loc), Euler(rot), None), settle)
+
+
+def bake_props(actors, f0, f1, fps=30):
+    """Key every held prop over f0..f1. A prop follows whoever holds it (the hold that
+    started last wins), so it can pass from hand to hand and between people; when it is
+    let go it stays, or settles to its place() spot."""
+    import bpy
+    sc = bpy.context.scene
+    props = {}
+    for act in actors:
+        for (h0, h1, prop, bone, off) in act.holds:
+            props.setdefault(prop.name, [prop, []])[1].append((h0, h1, act, bone, off))
+    if not props:
+        return
+    state = {n: {'last': v[0].matrix_world.copy(), 'rel': None, 'from': None} for n, v in props.items()}
+    for f in range(f0, f1 + 1):
+        sc.frame_set(f)
+        for n, (prop, hs) in props.items():
+            st = state[n]
+            cover = [h for h in hs if h[0] <= f <= h[1]]
+            if cover:
+                h0, h1, act, bone, off = max(cover, key=lambda h: h[0])
+                st['last'] = held_matrix(act, bone, off)
+                st['rel'] = None
+                m = st['last']
+            else:
+                m = st['last']
+                ended = [h for h in hs if h[1] < f]
+                if n in RESTS and ended:
+                    if st['rel'] is None:
+                        st['rel'], st['from'] = f, st['last'].copy()
+                    rest, secs = RESTS[n]
+                    u = min(1.0, (f - st['rel']) / max(1.0, secs * fps))
+                    u = u * u * (3 - 2 * u)
+                    a, b = st['from'].decompose(), rest.decompose()
+                    loc = a[0].lerp(b[0], u)
+                    rot = a[1].slerp(b[1], u)
+                    m = Matrix.LocRotScale(loc, rot, a[2])
+                    if u >= 1.0:
+                        st['last'] = m
+            prop.matrix_world = m
+            prop.keyframe_insert('location', frame=f)
+            prop.keyframe_insert('rotation_euler', frame=f)
+
+
+# --- work and story actions (round 2) ----------------------------------------------------
+def _arm_mix(p, side, a, b, u):
+    pa = ARMS[a] if isinstance(a, str) else a
+    pb = ARMS[b] if isinstance(b, str) else b
+    arms(p, side, upper=lerp(pa[0], pb[0], u), out=lerp(pa[1], pb[1], u),
+         fore=lerp(pa[2], pb[2], u), hand=lerp(pa[3], pb[3], u))
+
+
+def _seg(t, keys):
+    """piecewise smooth value: keys [(t, value), ...] (value: number or tuple)."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if t <= t1:
+            u = _smoother((t - t0) / max(1e-6, t1 - t0))
+            if isinstance(a, tuple):
+                return tuple(lerp(a[i], b[i], u) for i in range(len(a)))
+            return lerp(a, b, u)
+    return keys[-1][1]
+
+
+def _squat(p, depth, k=1.0):
+    """bend at the hips and knees (depth 0..1), feet staying on the ground."""
+    p.add('spine', x=34 * depth).add('chest', x=16 * depth).add('neck', x=-18 * depth)
+    for s in 'LR':
+        p.set('thigh.' + s, x=40 * depth + 2).set('shin.' + s, x=-62 * depth - 4).set('foot.' + s, x=22 * depth + 2)
+    p.rootloc = -0.12 * depth * k
+
+
+SHOVEL_LOAD = (0.30, 0.66)     # fraction of a shovel cycle when soil is on the blade
+
+
+def shovel_work(pos, h_pile, h_pit, period=3.2, old=False):
+    """Dig soil from the pile (facing h_pile) and throw it into the grave (facing h_pit),
+    over and over: push the blade in, lift, turn, toss, turn back."""
+    def fn(t):
+        u = (t % period) / period
+        hd = _seg(u, [(0.0, 0.0), (0.42, 0.0), (0.58, 1.0), (0.78, 1.0), (0.98, 0.0)])
+        heading = lerp_angle(h_pile, h_pit, hd)
+        p = base(pos, heading, old)
+        depth = _seg(u, [(0.0, 0.45), (0.14, 1.05), (0.28, 1.1), (0.44, 0.40), (0.62, 0.3),
+                         (0.70, 0.45), (0.85, 0.3), (1.0, 0.35)])
+        _squat(p, depth, CUR_K)
+        # right hand: low on the shaft (pushes and lifts); left hand: top of the shaft
+        R = _seg(u, [(0.0, (55, 8, 40, 0)), (0.2, (78, 6, 22, 10)), (0.30, (70, 6, 30, 5)),
+                     (0.46, (42, 8, 72, 0)), (0.62, (45, 8, 65, 0)), (0.70, (72, 4, 18, 0)),
+                     (0.82, (50, 8, 45, 0)), (1.0, (55, 8, 40, 0))])
+        L = _seg(u, [(0.0, (40, 10, 80, 0)), (0.2, (52, 10, 60, 0)), (0.46, (30, 12, 95, 0)),
+                     (0.62, (32, 12, 90, 0)), (0.70, (55, 8, 55, 0)), (1.0, (40, 10, 80, 0))])
+        _arm_mix(p, 'R', R, R, 0)
+        _arm_mix(p, 'L', L, L, 0)
+        p.add('chest', y=-8 * math.sin(math.pi * hd))      # the twist of the throw
+        return p
+    return fn
+
+
+def lower_rope(pos, heading, d0=0.25, d1=0.95, dur=6.0, t0=0.0):
+    """Hold a rope with both hands in front and pay it out: bending lower and reaching
+    further down as the load goes down (d0 -> d1 between t0 and t0 + dur)."""
+    def fn(t):
+        u = _smoother(max(0.0, min(1.0, (t - t0) / max(1e-3, dur))))
+        p = base(pos, heading)
+        depth = lerp(d0, d1, u)
+        _squat(p, depth, CUR_K)
+        a = (lerp(48, 70, u), 12, lerp(38, 12, u), 5)
+        _arm_mix(p, 'L', a, a, 0)
+        b = (lerp(52, 74, u), 10, lerp(34, 10, u), 5)
+        _arm_mix(p, 'R', b, b, 0)
+        p.add('spine', z=1.0 * math.sin(2 * math.pi * t / 2.4))     # small effort sway
+        return p
+    return fn
+
+
+def throw(pos, heading, t_wind, t_release, child=True):
+    """Wind up and throw with the right arm (step into it), then follow through."""
+    def fn(t):
+        p = base(pos, heading)
+        w = _seg(t, [(t_wind - 0.45, 0.0), (t_wind, 1.0), (t_release - 0.12, 1.0),
+                     (t_release + 0.06, -1.0), (t_release + 0.7, -0.6), (t_release + 1.6, 0.0)])
+        # w: 0 rest, 1 wound up (arm back over the shoulder), -1 thrown (arm forward)
+        if w >= 0:
+            a = (lerp(3, 150, w), lerp(6, 25, w), lerp(15, 95, w), lerp(5, -20, w))
+        else:
+            v = -w
+            a = (lerp(3, 75, v), lerp(6, -5, v), lerp(15, 10, v), lerp(5, 10, v))
+        _arm_mix(p, 'R', a, a, 0)
+        _arm_mix(p, 'L', 'down', (40, 15, 30, 0), max(0.0, w) + max(0.0, -w) * 0.5)
+        p.add('chest', y=22 * w).add('spine', y=10 * w, x=-6 * max(0.0, w) + 14 * max(0.0, -w))
+        p.add('thigh.L', x=18 * max(0.0, -w)).add('shin.L', x=-10 * max(0.0, -w))
+        p.add('thigh.R', x=-12 * max(0.0, -w))
+        return p
+    return fn
+
+
+def hit_react(pos, heading, t_hit, old=True, left='down'):
+    """Struck on the head at t_hit: the head snaps back and aside, the body staggers, a hand
+    goes up to the hurt place and stays there."""
+    def fn(t):
+        p = base(pos, heading, old)
+        set_arm(p, 'L', left)
+        r = t - t_hit
+        snap = _seg(r, [(-0.01, 0.0), (0.06, 1.0), (0.35, 0.55), (1.2, 0.25)])
+        p.add('head', x=-22 * snap, y=-14 * snap, z=-10 * snap)
+        p.add('neck', x=-8 * snap).add('spine', x=-7 * snap, z=-4 * snap)
+        p.add('root', z=-3 * snap)
+        hand = _seg(r, [(0.0, 0.0), (0.12, 0.0), (0.45, 1.0)])
+        _arm_mix(p, 'R', 'down', (40, -18, 150, -10), hand)    # hand to the head
+        p.add('head', x=10 * hand * (r > 0.4))                  # then bows a little in pain
+        return p
+    return fn
+
+
+def put_down(pos, heading, t_down, t_up, depth=0.9, old=False, left='reach', right='reach',
+             before='hold', after='down'):
+    """Carry something (arms 'before'), bend down to put it on the ground (t_down = hands
+    lowest), stand up again by t_up with arms 'after'."""
+    def fn(t):
+        p = base(pos, heading, old)
+        mid = (t_down + t_up) / 2
+        d = _seg(t, [(t_down - 0.9, 0.0), (t_down, depth), (t_down + 0.35, depth), (t_up, 0.0)])
+        _squat(p, d, CUR_K)
+        for side, pre in (('L', left), ('R', right)):
+            if t < t_down:
+                _arm_mix(p, side, before, pre, _smoother((t - (t_down - 0.9)) / 0.9))
+            else:
+                _arm_mix(p, side, pre, after, _smoother((t - t_down - 0.35) / max(0.1, t_up - t_down - 0.35)))
+        return p
+    return fn

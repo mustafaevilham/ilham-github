@@ -4,7 +4,7 @@ flashback, night) and encode.
 
 usage: python compose.py SHOT_DIR OUT.mp4
 """
-import json
+import json, math
 import os
 import subprocess
 import sys
@@ -46,7 +46,8 @@ def main():
     grade = info['grade']
     night_plate = info['loc'] == 'L9'
     vig = vignette(W, H, 0.35)
-    mem_vig = vignette(W, H, 0.55, 3.0)
+    mem_vig = vignette(W, H, 0.75, 2.2)
+    rng = np.random.default_rng(7)
     cmd = ['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
            '-r', str(fps), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '16',
            '-pix_fmt', 'yuv420p', out]
@@ -67,12 +68,17 @@ def main():
         if grade == 'night' and not night_plate:
             img = img * np.array([0.42, 0.50, 0.78], np.float32)
         if grade == 'memory':
+            # the past: faded, warm, whitened, with grain and a slight flicker and bright
+            # misty edges - clearly not the present
             lum = (img * np.array([0.30, 0.59, 0.11], np.float32)).sum(-1, keepdims=True)
-            sep = lum * np.array([1.10, 0.90, 0.64], np.float32)
-            img = 0.6 * sep + 0.4 * img
-            img = img * 0.92 + 0.06
-            # soft bright edges: the frame of a memory
-            img = img * mem_vig + (1 - mem_vig) * np.array([1.0, 0.93, 0.80], np.float32)
+            sep = lum * np.array([1.12, 0.94, 0.70], np.float32)
+            img = 0.82 * sep + 0.18 * img
+            img = img * 0.78 + 0.20
+            fl = 1.0 + 0.025 * math.sin(f * 0.9) * math.sin(f * 0.37 + 1.3)
+            img = img * fl
+            g = rng.normal(0.0, 0.035, (H // 2, W // 2, 1)).astype(np.float32)
+            img = img + np.repeat(np.repeat(g, 2, 0), 2, 1)
+            img = img * mem_vig + (1 - mem_vig) * np.array([1.0, 0.96, 0.88], np.float32)
         else:
             img = img * vig
         enc.stdin.write((np.clip(img, 0, 1) * 255).astype(np.uint8).tobytes())

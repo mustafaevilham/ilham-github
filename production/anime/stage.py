@@ -29,6 +29,11 @@ LOCATIONS = {
     'L8': ('L8_dervish_hut.jpg', 0.54, 2.60, (0.5, 0.5, 0.7), (1.00, 0.92, 0.82)),
     'L9': ('L9_night_lane.jpg', 0.68, 1.60, (0.3, 0.6, 0.7), (0.55, 0.62, 0.90)),
 }
+# variants of a picture (same camera): the open grave without tools, the filled grave,
+# the hut without the painted bread
+LOCATIONS['L7o'] = ('L7_cemetery_open.jpg',) + LOCATIONS['L7'][1:]
+LOCATIONS['L7f'] = ('L7_cemetery_filled.jpg',) + LOCATIONS['L7'][1:]
+LOCATIONS['L8n'] = ('L8_dervish_hut_nobread.jpg',) + LOCATIONS['L8'][1:]
 
 
 # where people can stand in each picture (u, v polygon): the lane, the yard - not the

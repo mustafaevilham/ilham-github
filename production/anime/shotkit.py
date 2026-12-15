@@ -23,6 +23,7 @@ class Shot:
         self.N = max(2, int(round(seconds * fps)))
         self.env = env
         self.actors = []
+        self.after = []          # callbacks run once everything is baked (ropes, thrown things)
         self.loc = None
         self.window = [(0.0, 0.5, 0.5, 1.0), (1.0, 0.5, 0.5, 1.06)]
         self.blur = 0.0
@@ -76,6 +77,43 @@ class Shot:
             u, v = self.st.walkable(u, v)
         return self.st.ground(u, v, z)
 
+    def hole(self, poly, pad=4.0, step=0.06):
+        """An invisible ground that hides what goes below it, except inside the picture
+        polygon poly (u, v points): the opening of a pit, so things lowered into the
+        painted grave disappear into it."""
+        import bpy
+        pts = [Vector(self.st.ground(u, v)) for u, v in poly]
+        xs = [p.x for p in pts]; ys = [p.y for p in pts]
+        x0, x1, y0, y1 = min(xs) - pad, max(xs) + pad, min(ys) - pad, max(ys) + pad
+
+        def inside(x, y):
+            c = False
+            for a, b in zip(pts, pts[1:] + pts[:1]):
+                if (a.y > y) != (b.y > y) and x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x:
+                    c = not c
+            return c
+        nx, ny = int((x1 - x0) / step) + 1, int((y1 - y0) / step) + 1
+        verts = [(x0 + i * step, y0 + j * step, 0.0) for j in range(ny + 1) for i in range(nx + 1)]
+        faces = []
+        for j in range(ny):
+            for i in range(nx):
+                cx, cy = x0 + (i + 0.5) * step, y0 + (j + 0.5) * step
+                if not inside(cx, cy):
+                    a = j * (nx + 1) + i
+                    faces.append((a, a + 1, a + nx + 2, a + nx + 1))
+        me = bpy.data.meshes.new('holdout')
+        me.from_pydata(verts, [], faces)
+        ob = bpy.data.objects.new('holdout', me)
+        self.sc.collection.objects.link(ob)
+        m = bpy.data.materials.new('holdoutm')
+        m.use_nodes = True
+        nt = m.node_tree; nt.nodes.clear()
+        o = nt.nodes.new('ShaderNodeOutputMaterial'); h = nt.nodes.new('ShaderNodeHoldout')
+        nt.links.new(h.outputs[0], o.inputs['Surface'])
+        me.materials.append(m)
+        ob.location.z = -0.004
+        return ob
+
     def heading_to(self, p, q):
         d = Vector(q) - Vector(p)
         return math.degrees(math.atan2(d.x, -d.y))
@@ -116,6 +154,9 @@ class Shot:
         self._clamp_window()
         for act in self.actors:
             act.bake(1, self.N)
+        A.bake_props(self.actors, 1, self.N, self.fps)
+        for cb in self.after:
+            cb()
         cd = bpy.data.cameras.new('cam')
         cd.sensor_fit = 'HORIZONTAL'
         cd.sensor_width = 36

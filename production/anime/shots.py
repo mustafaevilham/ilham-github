@@ -50,6 +50,26 @@ def win(*keys):
     return [tuple(k) for k in keys]
 
 
+# ---- helpers (round 2) ----
+PIT = [(0.435, 0.794), (0.476, 0.757), (0.580, 0.757), (0.670, 0.787), (0.703, 0.840),
+       (0.688, 0.899), (0.595, 0.902), (0.521, 0.889), (0.446, 0.847)]   # opening of the grave in L7o
+PIT_C = (0.570, 0.828)
+MOUND = (0.569, 0.841)          # the filled grave in L7f
+
+
+def hands_mid(act):
+    return (A._hand_tip(act.ch.arm, 'L') + A._hand_tip(act.ch.arm, 'R')) / 2
+
+
+def keyed_path(ob, S, fn):
+    """key ob's location every frame from fn(frame) -> Vector."""
+    for f in range(1, S.N + 1):
+        ob.location = fn(f)
+        ob.keyframe_insert('location', frame=f)
+
+
+
+
 # ---------------------------------------------------------------- narrator (study, L1)
 NARR_SPOT = (0.585, 0.875)     # under the seat of the carved armchair in the picture
 NARR_HEAD = -18                 # turned a little from the chair's angle towards the camera
@@ -362,23 +382,34 @@ def s23(S):
 
 
 @shot(24)
-def s24(S):
-    S.location('L6', window=win((0, 0.68, 0.66, 2.2), (1, 0.68, 0.66, 2.35)))
+def s24(S):   # the bazaar: the imam pays and the cloth-seller hands him the folded shroud cloth
+    S.location('L6', window=win((0, 0.675, 0.68, 2.3), (1, 0.675, 0.68, 2.45)))
     im = S.person(C.IMAM)
     me = S.person(C.villager(70))
-    pi, pm = S.at(0.63, 0.86), S.at(0.72, 0.83)
-    cl = P.cloth((pm[0] - 0.3, pm[1] - 0.2, 0.9))
-    co = P.coins((pi[0] + 0.2, pi[1] - 0.2, 1.0))
-    im.do(1, F(S, 0.25), A.stand(pi, 70, right='hold'))
-    im.do(F(S, 0.3), F(S, 0.5), A.stand(pi, 70, right='give'))
-    im.do(F(S, 0.6), S.N, A.stand(pi, 70, left='give', right='give'))
-    me.do(1, F(S, 0.55), A.stand(pm, -100, left='give', right='down'))
-    me.do(F(S, 0.6), S.N, A.stand(pm, -100))
-    im.hold(1, F(S, 0.5), co, 'hand.R')
-    me.hold(F(S, 0.5), S.N, co, 'hand.R')
-    me.hold(1, F(S, 0.62), cl, 'hand.L')
-    im.hold(F(S, 0.62), S.N, cl, 'hand.L')
-    chatter(S, me, 0.1, 0.5, seed=24)
+    pi = Vector(S.at(0.635, 0.86))
+    pm = pi + Vector((1.05, 0.25, 0))
+    hi, hm = S.heading_to(pi, pm), S.heading_to(pm, pi)
+    cl = P.cloth((0, 0, 0))
+    co = P.coins((0, 0, 0))
+    from mathutils import Matrix
+    # 0-0.32 the imam pays; 0.40-0.62 the seller holds out the cloth with both hands
+    im.do(1, F(S, 0.08), A.stand(pi, hi))
+    im.do(F(S, 0.1), F(S, 0.3), A.stand(pi, hi, right='give'))
+    im.do(F(S, 0.34), F(S, 0.44), A.stand(pi, hi))
+    im.do(F(S, 0.46), F(S, 0.62), A.stand(pi, hi, left='give', right='give'))
+    im.do(F(S, 0.66), S.N, A.stand(pi, hi, left='hold', right='hold', look=(0, 12)))
+    me.do(1, F(S, 0.12), A.stand(pm, hm, left='hold', right='hold'))
+    me.do(F(S, 0.14), F(S, 0.30), A.stand(pm, hm, left='hold', right='give'))
+    me.do(F(S, 0.34), F(S, 0.40), A.stand(pm, hm, left='hold', right='hold'))
+    me.do(F(S, 0.42), F(S, 0.60), A.stand(pm, hm, left='give', right='give'))
+    me.do(F(S, 0.64), S.N, A.gesture(A.stand(pm, hm, right='chest'), A.talk_gesture('L', 0.5, seed=24)))
+    im.hold(1, F(S, 0.27), co, 'hand.R')
+    me.hold(F(S, 0.27), F(S, 0.36), co, 'hand.R')
+    A.place(co, S.at(0.72, 0.84, 0.0), settle=0.01)            # into his purse: out of sight
+    me.hold(1, F(S, 0.58), cl, 'hands', Matrix.Translation((0, -0.06, -0.02)))
+    im.hold(F(S, 0.58), S.N, cl, 'hands', Matrix.Translation((0, -0.08, -0.02)))
+    chatter(S, me, 0.62, 0.85, seed=24)
+    chatter(S, im, 0.05, 0.2, seed=241, strength=0.5)
 
 
 @shot(25)
@@ -401,73 +432,132 @@ def s25(S):
 
 
 # ---------------------------------------------------------------- the funeral
-GRAVE = (0.56, 0.84)        # the pit in L7
+GRAVE = PIT_C
 
 
-def mourners(S, specs, pts, heading=0, left='hold', right=None):
+def mourners(S, specs, pts, heading=0, left='hold', right=None, face=None):
     out = []
     for sp, (u, v) in zip(specs, pts):
         a = S.person(sp)
         p = S.at(u, v)
-        a.do(1, S.N, A.stand(p, heading, left=left, right=right, look=(0, 12)))
+        h = S.heading_to(p, S.at(*face)) if face else heading
+        a.do(1, S.N, A.stand(p, h, left=left, right=right, look=(0, 12)))
         out.append(a)
     return out
 
 
 @shot(26)
-def s26(S):
-    S.location('L7', window=win((0, 0.45, 0.62, 1.25), (1, 0.45, 0.62, 1.35)))
+def s26(S):   # the mourners stand by the open grave; the body in its shroud lies beside it
+    S.location('L7o', window=win((0, 0.50, 0.64, 1.30), (1, 0.50, 0.64, 1.42)))
     specs = [C.IMAM, C.SHEPHERD, C.TRAVELER1, C.TRAVELER2, C.villager(80), C.villager(81)]
-    pts = [(0.30 + 0.06 * i, 0.74) for i in range(6)]
-    mourners(S, specs, pts, heading=10)
-    P.shroud(S.at(0.56, 0.80, 0.0), 1.7)
+    pts = [(0.33 + 0.055 * i, 0.715) for i in range(6)]
+    mourners(S, specs, pts, heading=10, left='pray', right='pray')
+    b = Vector(S.at(0.565, 0.742))
+    P.shroud2((b.x, b.y, 0.0), 1.75)
 
 
 @shot(27)
-def s27(S):
-    S.location('L7', window=win((0, 0.42, 0.78, 2.0), (1, 0.42, 0.80, 2.1)))
+def s27(S):   # two men lower the body into the grave on a rope passed under its middle
+    S.location('L7o', window=win((0, 0.57, 0.79, 1.75), (1, 0.57, 0.80, 1.9)))
+    S.hole(PIT)
+    g = Vector(S.at(*PIT_C))
+    pa, pb = Vector(S.at(0.635, 0.748)), Vector(S.at(0.485, 0.925))
     t1, t2 = S.person(C.TRAVELER1), S.person(C.TRAVELER2)
-    p1, p2 = S.at(0.46, 0.80), S.at(0.66, 0.80)
-    t1.do(1, S.N, A.bend(p1, -70, depth=0.5, left='rope', right='rope'))
-    t2.do(1, S.N, A.bend(p2, 70, depth=0.5, left='rope', right='rope'))
-    sh = P.shroud((0, 0, 0), 1.7)
-    g = S.at(*GRAVE)
-    for f, z in ((1, 0.75), (S.N, 0.05)):
-        sh.location = (g[0], g[1], z)
-        sh.keyframe_insert('location', frame=f)
+    T0, T1 = 0.10, 0.85
+    dur = (T1 - T0) * S.seconds
+    t1.do(1, S.N, A.lower_rope(pa, S.heading_to(pa, g), 0.25, 0.95, dur, T0 * S.seconds))
+    t2.do(1, S.N, A.lower_rope(pb, S.heading_to(pb, g), 0.25, 0.95, dur, T0 * S.seconds))
     im = S.person(C.IMAM)
-    im.do(1, S.N, A.stand(S.at(0.56, 0.74), 0, left='hold', look=(0, 18)))
+    pim = S.at(0.405, 0.775)
+    im.do(1, S.N, A.stand(pim, S.heading_to(pim, g), left='pray', right='pray', look=(0, 18)))
+    sh = P.shroud2((0, 0, 0), 1.75)
+    z0, z1 = 0.35, -1.35
+
+    def body_at(f):
+        u = A._smoother((f / S.fps / S.seconds - T0) / (T1 - T0))
+        return Vector((g.x, g.y, z0 + (z1 - z0) * u))
+    keyed_path(sh, S, body_at)
+    rope = P.rope_curve('rope', 4, 0.016, (0.55, 0.43, 0.28))
+
+    def ropes():
+        sc = S.sc
+        for f in range(1, S.N + 1):
+            sc.frame_set(f)
+            c = body_at(f)
+            ha, hb = hands_mid(t1), hands_mid(t2)
+            near, far = (c.y - 0.26, c.y + 0.26)
+            P.set_rope(rope, [hb, (c.x, near, c.z + 0.03), (c.x, far, c.z + 0.03), ha], f)
+    S.after.append(ropes)
 
 
 @shot(28)
-def s28(S):
-    S.location('L7', window=win((0, 0.50, 0.70, 1.9), (1, 0.50, 0.70, 2.0)))
-    im = S.person(C.IMAM)
-    pi = S.at(0.55, 0.82)
+def s28(S):   # filling the grave: soil from the pile, thrown into the grave, shovel by shovel
+    S.location('L7o', window=win((0, 0.64, 0.77, 1.85), (1, 0.64, 0.77, 1.98)))
+    S.hole(PIT)
+    w = S.person(C.TRAVELER1)
+    pw = Vector(S.at(0.718, 0.878))
+    pile = Vector(S.at(0.80, 0.86))
+    h_pile, h_pit = S.heading_to(pw, pile), S.heading_to(pw, S.at(*PIT_C))
+    period = 3.1
+    w.do(1, S.N, A.shovel_work(pw, h_pile, h_pit, period))
+    from mathutils import Matrix, Euler
     sv = P.shovel((0, 0, 0))
-    im.do(1, S.N, A.gesture(A.bend(pi, -80, depth=0.45, left='reach', right='reach'),
-                            A.cycle_arm('R', 'reach', 'hold', 2.2)))
-    im.hold(1, S.N, sv, 'hand.R')
-    b = S.person(C.SHEPHERD)
-    b.do(1, S.N, A.stand(S.at(0.64, 0.80), -40, look=(0, 20)))
-    P.mound(S.at(*GRAVE), 2.3, 80)
+    w.hold(1, S.N, sv, 'hand.R', Matrix.Translation((0, 0.08 + 0.62, 0)) @ Euler((math.pi / 2, 0, 0)).to_matrix().to_4x4())
+    im = S.person(C.IMAM)
+    pim = S.at(0.43, 0.745)
+    im.do(1, S.N, A.stand(pim, S.heading_to(pim, S.at(*PIT_C)), left='pray', right='pray', look=(0, 15)))
+    sp = S.person(C.SHEPHERD)
+    psp = S.at(0.50, 0.73)
+    sp.do(1, S.N, A.stand(psp, S.heading_to(psp, S.at(*PIT_C)), look=(0, 20)))
+    r = random.Random(28)
+    n = int(S.seconds / period) + 1
+    clumps = [P.clump((0, 0, -5), 0.07, f'clump{i}') for i in range(n)]
+
+    def soil():
+        sc = S.sc
+        for i, cl in enumerate(clumps):
+            c0 = i * period + A.SHOVEL_LOAD[0] * period
+            c1 = i * period + A.SHOVEL_LOAD[1] * period
+            land = Vector(S.at(r.uniform(0.52, 0.64), r.uniform(0.80, 0.86)))
+            start = None
+            for f in range(1, S.N + 1):
+                t = f / S.fps
+                if t < c0:
+                    cl.location = (0, 0, -5)
+                elif t <= c1:
+                    sc.frame_set(f)
+                    cl.location = sv.matrix_world @ Vector((0, 0.03, -0.12))
+                    start = Vector(cl.location)
+                else:
+                    if start is None:
+                        cl.location = (0, 0, -5)
+                    else:
+                        u = min(1.0, (t - c1) / 0.5)
+                        q = start.lerp(Vector((land.x, land.y, -0.6)), u)
+                        q.z += 0.45 * math.sin(math.pi * min(1.0, u * 1.15))
+                        cl.location = q
+                cl.keyframe_insert('location', frame=f)
+    S.after.append(soil)
 
 
 @shot(29)
-def s29(S):
-    S.location('L7', window=win((0, 0.55, 0.55, 1.3), (1, 0.55, 0.56, 1.45)))
+def s29(S):   # the old dervish comes to the new grave; the imam and the others are standing by it
+    S.location('L7f', window=win((0, 0.58, 0.60, 1.35), (1, 0.58, 0.62, 1.5)))
+    m = S.at(*MOUND)
+    mourners(S, [C.IMAM, C.TRAVELER1, C.TRAVELER2, C.SHEPHERD],
+             [(0.40, 0.82), (0.47, 0.745), (0.55, 0.735), (0.63, 0.745)], left='pray', right='pray', face=MOUND)
     d = S.person(C.DERVISH)
-    a, z = S.at(0.75, 0.62), S.at(0.62, 0.72)
+    a, z = S.at(0.84, 0.64), S.at(0.71, 0.775)
     stf = P.staff((0, 0, 0), h=1.6)
-    d.do(1, S.N, A.walk(a, z, S.seconds, cycle=1.6, old=True, right='hold'))
+    d.do(1, F(S, 0.85), A.walk(a, z, F(S, 0.85) / S.fps, cycle=1.6, old=True, right='hold'))
+    d.do(F(S, 0.85), S.N, A.stand(z, S.heading_to(z, m), old=True, right='hold', look=(0, 15)))
     from mathutils import Matrix
     d.hold(1, S.N, stf, 'hand.R', Matrix.Translation((0, 0.05, -0.9)))
-    P.mound(S.at(*GRAVE), 2.3, 80)
 
 
 @shot(30)
 def s30(S):
-    S.location('L7', blur=3.0).framing(0.55, 0.74, 1.62, 0.40, 0.82)
+    S.location('L7f', blur=3.0).framing(0.55, 0.74, 1.62, 0.40, 0.82)
     d = S.person(C.DERVISH)
     p = S.at(0.55, 0.74)
     d.do(1, S.N, A.stand(p, 0, old=True, right='hold', look=(0, -18)))
@@ -475,7 +565,7 @@ def s30(S):
 
 @shot(31)
 def s31(S):   # memory: Wali and the dervish share bread and tea at the hut
-    S.location('L8', grade='memory', window=win((0, 0.40, 0.74, 1.9), (1, 0.40, 0.74, 2.0)))
+    S.location('L8n', grade='memory', window=win((0, 0.40, 0.74, 1.9), (1, 0.40, 0.74, 2.0)))
     g = S.at(0.40, 0.86)
     P.mat((g[0], g[1], 0.01), (1.8, 1.2))
     w, d = S.person(C.WALI), S.person(C.DERVISH)
@@ -483,78 +573,108 @@ def s31(S):   # memory: Wali and the dervish share bread and tea at the hut
     w.do(1, S.N, A.sit_floor(pw, 50, k=w.ch.k, left='lap', right='hold', old=True))
     d.do(1, S.N, A.sit_floor(pd, -50, k=d.ch.k, left='lap', right='hold', old=True))
     P.teapot((g[0], g[1] - 0.15, 0.02))
-    P.bread((g[0] + 0.15, g[1] - 0.05, 0.03))
+    br = P.bread((0, 0, 0))
+    br.scale = (0.75, 0.75, 0.75); P._bake(br)
+    br.location = (g[0] + 0.15, g[1] - 0.05, 0.03)
     chatter(S, w, 0.1, 0.45, seed=31, strength=0.5)
     chatter(S, d, 0.5, 0.9, seed=32, strength=0.5)
 
 
+def diary_in_hands(tilt):
+    """offset of the diary held between both hands, its pages turned (tilt, degrees) up
+    towards the reader (+) or towards the camera (-)."""
+    from mathutils import Matrix, Euler
+    return Euler((math.radians(-tilt), 0, 0)).to_matrix().to_4x4() @ Matrix.Translation((0, -0.07, 0.0))
+
+
 @shot(32)
-def s32(S):
-    S.location('L7', window=win((0, 0.55, 0.62, 2.1), (1, 0.55, 0.62, 2.25)))
-    d, im = S.person(C.DERVISH), S.person(C.IMAM)
-    pd, pi = S.at(0.62, 0.78), S.at(0.50, 0.79)
-    nb = P.notebook((0, 0, 0))
-    d.do(1, F(S, 0.2), A.stand(pd, -80, old=True, left='hold', right='hold'))
-    d.do(F(S, 0.25), F(S, 0.65), A.stand(pd, -80, old=True, left='give', right='give'))
-    d.do(F(S, 0.7), S.N, A.stand(pd, -80, old=True))
-    im.do(1, F(S, 0.35), A.stand(pi, 80))
-    im.do(F(S, 0.4), F(S, 0.62), A.stand(pi, 80, left='give', right='give'))
-    im.do(F(S, 0.66), S.N, A.stand(pi, 80, left='hold', right='hold', look=(0, 15)))
-    d.hold(1, F(S, 0.6), nb, 'hand.R')
-    im.hold(F(S, 0.6), S.N, nb, 'hand.R')
-    P.mound(S.at(*GRAVE), 2.3, 80)
+def s32(S):   # the dervish puts the diary into the imam's hands
+    S.location('L7f', window=win((0, 0.56, 0.64, 2.0), (1, 0.56, 0.64, 2.15)))
+    pi = Vector(S.at(0.50, 0.77))
+    pd = pi + Vector((1.12, 0.10, 0))
+    im, d = S.person(C.IMAM), S.person(C.DERVISH)
+    hi, hd = S.heading_to(pi, pd), S.heading_to(pd, pi)
+    from mathutils import Matrix
+    bk, cov, lv = P.book((0, 0, 0), leaves=2)
+    d.do(1, F(S, 0.22), A.stand(pd, hd, old=True, left='hold', right='hold'))
+    d.do(F(S, 0.26), F(S, 0.55), A.stand(pd, hd, old=True, left='give', right='give'))
+    d.do(F(S, 0.62), S.N, A.stand(pd, hd, old=True, right='chest', look=(0, 8)))
+    im.do(1, F(S, 0.34), A.stand(pi, hi, left='pray', right='pray'))
+    im.do(F(S, 0.38), F(S, 0.55), A.stand(pi, hi, left='give', right='give'))
+    im.do(F(S, 0.6), S.N, A.stand(pi, hi, left='book', right='book', look=(0, 18)))
+    off = Matrix.Translation((-0.075, -0.02, 0.0))
+    d.hold(1, F(S, 0.52), bk, 'hands', off)
+    im.hold(F(S, 0.52), S.N, bk, 'hands', off)
+    chatter(S, d, 0.08, 0.3, seed=32, strength=0.5)
 
 
 @shot(33)
-def s33(S):
-    S.location('L7', blur=3.0).framing(0.50, 0.80, 1.70, 0.55, 0.75)
+def s33(S):   # the imam opens the diary and turns its pages
+    S.location('L7f', blur=3.0).framing(0.50, 0.80, 1.70, 0.62, 0.70)
     im = S.person(C.IMAM)
     p = S.at(0.50, 0.80)
-    nb = P.notebook((0, 0, 0), open_=True)
-    from mathutils import Matrix, Euler
-    im.do(1, S.N, A.stand(p, 0, left='hold', right='hold', look=(0, 22)))
-    im.hold(1, S.N, nb, 'hand.R', Matrix.Translation((-0.1, 0.1, 0.05)) @ Euler((1.3, 0, 0)).to_matrix().to_4x4())
+    bk, cov, lv = P.book((0, 0, 0), leaves=3)
+    im.do(1, S.N, A.gesture(A.stand(p, 28, left='book', right='book', look=(0, 26)),
+                            lambda q, t: q.add('forearm.R', x=14 * max(0.0, math.sin(t * 1.9)) ** 4)))
+    im.hold(1, S.N, bk, 'hands', diary_in_hands(40))
+    P.turn(cov, F(S, 0.12), F(S, 0.30))
+    for i, (a, b) in enumerate(((0.42, 0.55), (0.60, 0.72), (0.78, 0.90))):
+        P.turn(lv[i], F(S, a), F(S, b))
 
 
 # ---------------------------------------------------------------- the diary: secret deeds
 @shot(34)
-def s34(S):   # night memory: flour, rice and sugar at the widow's door
-    S.location('L9', grade='memory', window=win((0, 0.30, 0.70, 1.9), (1, 0.30, 0.71, 2.0)))
+def s34(S):   # night memory: flour, rice and sugar left at the widow's door
+    S.location('L9', grade='memory', window=win((0, 0.24, 0.66, 1.9), (1, 0.22, 0.66, 2.05)))
     w = S.person(C.WALI)
-    door = S.at(0.29, 0.86)
-    start = S.at(0.45, 0.92)
-    sacks = [P.sack((0, 0, 0), c, 0.16, f'food{i}') for i, c in
-             enumerate(((0.92, 0.90, 0.85), (0.85, 0.80, 0.68), (0.95, 0.95, 0.95)))]
-    w.do(1, F(S, 0.4), A.walk(start, door, F(S, 0.4) / S.fps, cycle=1.3, old=True, left='hold', right='hold'))
-    w.do(F(S, 0.45), F(S, 0.7), A.bend(door, 160, depth=0.8, old=True))
-    w.do(F(S, 0.75), S.N, A.stand(door, 160, old=True, look=(-30, 0)))
+    door = Vector(S.at(0.15, 0.85, free=True))
+    start, stop = S.at(0.46, 0.95), Vector(S.at(0.185, 0.892))
+    hd = S.heading_to(stop, door)
+    sacks = [P.sack((0, 0, 0), c, 0.19, f'food{i}') for i, c in
+             enumerate(((0.92, 0.90, 0.85), (0.85, 0.80, 0.68)))]
+    from mathutils import Matrix
+    tw = 0.42
+    w.do(1, F(S, tw), A.walk(start, stop, F(S, tw) / S.fps, cycle=1.3, old=True, left='down', right='down'))
+    w.do(F(S, tw), S.N, A.put_down(stop, hd, tw * 0 + 1.4, 2.8, depth=0.95, old=True,
+                                   before='down', after='down'))
+    rel = F(S, tw) + int(1.55 * S.fps)
     for i, s in enumerate(sacks):
-        from mathutils import Matrix
-        w.hold(1, F(S, 0.62), s, 'hand.R' if i % 2 else 'hand.L', Matrix.Translation((0.05 * i, 0.1, -0.05)))
+        w.hold(1, rel, s, 'hand.L' if i == 0 else 'hand.R', Matrix.Translation((0, 0.05, -0.30)))
+        spot = S.at(0.125 - 0.03 * i, 0.868 + 0.004 * i, 0.0, free=True)
+        A.place(s, spot, settle=0.25)
 
 
 @shot(35)
-def s35(S):
-    S.location('L9', grade='memory', window=win((0, 0.83, 0.68, 2.2), (1, 0.83, 0.69, 2.35)))
+def s35(S):   # night memory: a letter and coins put on a doorstep - seen from the side
+    S.location('L9', grade='memory', window=win((0, 0.79, 0.73, 2.6), (1, 0.81, 0.74, 3.0)))
     w = S.person(C.WALI)
-    door = S.at(0.82, 0.86)
-    lt = P.letter((0, 0, 0))
-    co = P.coins((0, 0, 0))
-    w.do(1, S.N, A.kneel(door, 160, k=w.ch.k, sit_back=True, left='reach', right='reach', lean=25, old=True))
-    w.hold(1, F(S, 0.7), lt, 'hand.R')
-    w.hold(1, F(S, 0.7), co, 'hand.L')
+    step = S.at(0.835, 0.845, 0.10, free=True)
+    a, stop = S.at(0.60, 0.94), Vector(S.at(0.772, 0.852))
+    lt, co = P.letter((0, 0, 0)), P.purse((0, 0, 0))
+    tw = 0.40
+    w.do(1, F(S, tw), A.walk(a, stop, F(S, tw) / S.fps, cycle=1.3, old=True, left='down', right='hold'))
+    w.do(F(S, tw), S.N, A.put_down(stop, 92, 1.5, 3.2, depth=0.9, old=True, before='hold', after='down',
+                                   left='down'))
+    rel = F(S, tw) + int(1.7 * S.fps)
+    w.hold(1, rel, co, 'hand.R')
+    from mathutils import Matrix
+    w.hold(1, rel, lt, 'hand.R', Matrix.Translation((0.05, 0.12, 0.0)))
+    A.place(co, (step[0], step[1], step[2]), settle=0.2)
+    A.place(lt, (step[0] - 0.12, step[1] - 0.02, step[2] + 0.004), rot=(0, 0, 0.4), settle=0.2)
 
 
 @shot(36)
-def s36(S):
-    S.location('L9', grade='memory', window=win((0, 0.18, 0.50, 1.8), (1, 0.18, 0.50, 1.9)))
-    base = S.at(0.20, 0.86)
-    ld = P.ladder((base[0], base[1] + 0.3, 0), 3.0)
-    ld.rotation_euler = (math.radians(-12), 0, 0)
+def s36(S):   # memory: he mends the widow's roof at night
+    S.location('L9', grade='memory', window=win((0, 0.20, 0.62, 1.75), (1, 0.20, 0.60, 1.85)))
+    base = Vector(S.at(0.22, 0.86, free=True))
+    wall = base + Vector((0, 0.85, 0))
+    ld = P.ladder((base.x, base.y + 0.15, 0), 3.0)
+    ld.rotation_euler = (math.radians(-15), 0, 0)   # leaning back against the wall
     w = S.person(C.WALI)
-    p = (base[0], base[1] + 0.05, 1.6)
+    rung = 1.28
+    p = (base.x, base.y + 0.15 + rung * math.tan(math.radians(15)) - 0.10, rung)
     hm = P.hammer((0, 0, 0))
-    w.do(1, S.N, A.gesture(A.stand(p, 180, left='up'), A.cycle_arm('R', 'up', 'hold_high', 0.7)))
+    w.do(1, S.N, A.gesture(A.stand(p, 180, left='up'), A.cycle_arm('R', 'up', 'hold_high', 0.9)))
     w.hold(1, S.N, hm, 'hand.R')
 
 
@@ -571,60 +691,130 @@ def s37(S):   # memory, morning: the widow and her children see the mended roof
 
 
 @shot(38)
-def s38(S):
-    S.location('L9', grade='memory').framing(0.84, 0.86, 1.66, 0.9, 0.62)
+def s38(S):   # memory: a purse put on a doorstep, seen from the side; then he walks away
+    S.location('L9', grade='memory', window=win((0, 0.20, 0.72, 2.3), (1, 0.21, 0.72, 2.45)))
     w = S.person(C.WALI)
-    p = S.at(0.84, 0.86)
+    step = S.at(0.165, 0.862, 0.10, free=True)
+    a, stop = S.at(0.40, 0.97), Vector(S.at(0.235, 0.875))
     pu = P.purse((0, 0, 0))
-    w.do(1, F(S, 0.3), A.stand(p, 160, old=True, right='hold'))
-    w.do(F(S, 0.35), F(S, 0.7), A.stand(p, 160, old=True, right='give'))
-    w.do(F(S, 0.75), S.N, A.stand(p, 160, old=True))
-    w.hold(1, F(S, 0.68), pu, 'hand.R')
+    tw = 0.35
+    w.do(1, F(S, tw), A.walk(a, stop, F(S, tw) / S.fps, cycle=1.3, old=True, right='hold'))
+    w.do(F(S, tw), F(S, 0.72), A.put_down(stop, -88, 1.3, 2.9, depth=0.85, old=True, before='hold',
+                                          after='down', left='down'))
+    away = S.at(0.40, 0.99)
+    w.do(F(S, 0.74), S.N, A.walk(stop, away, (S.N - F(S, 0.74)) / S.fps, cycle=1.3, old=True, keep='start'))
+    w.hold(1, F(S, tw) + int(1.45 * S.fps), pu, 'hand.R')
+    A.place(pu, step, settle=0.2)
 
 
 @shot(39)
-def s39(S):
-    S.location('L2', grade='memory').watch(0.50, 0.90, 1.0, 2.1, 2.25)
+def s39(S):   # memory, morning: a cow tied to the porch post, a letter on its neck; Latifa rejoices
+    S.location('L2', grade='memory', window=win((0, 0.50, 0.77, 2.5), (1, 0.51, 0.77, 2.8)))
+    cw, hp, tp = P.cow2((0, 0, 0))
+    c = Vector(S.at(0.545, 0.885))
+    cw.location = c
+    cw.scale = (0.82, 0.82, 0.82)
+    cw.rotation_euler = (0, 0, math.radians(-96))
+    P.animate_cow(hp, tp, 1, S.N, S.fps, seed=39)
+    post = Vector(S.at(0.452, 0.835, 0.0, free=True))
+    tie = Vector((post.x, post.y, 0.85))
+    rope = P.rope_curve('tether', 5, 0.012)
+    from mathutils import Matrix, Euler
+
+    def tether():
+        for f in range(1, S.N + 1, 2):
+            S.sc.frame_set(f)
+            m = hp.matrix_world @ Vector((0, -0.42, -0.18))
+            mid = (m + tie) / 2
+            sag = Vector((mid.x, mid.y, min(m.z, tie.z) - 0.25))
+            P.set_rope(rope, [m, m.lerp(sag, 0.5), sag, sag.lerp(tie, 0.5), tie], f)
+    S.after.append(tether)
+    # the letter hangs on a string round the neck, on the side towards us
+    lt = P.letter((0, 0, 0))
+    neck = cw.matrix_world @ Vector((0.27, -0.82, 1.02))
+    cw_rot = cw.rotation_euler.z
+    lt.location = neck
+    lt.rotation_euler = (math.radians(8), math.radians(90), cw_rot)
+    string = P.rope_curve('string', 3, 0.004, (0.85, 0.80, 0.70))
+    ring = cw.matrix_world @ Vector((0.0, -0.80, 1.30))
+    P.set_rope(string, [ring, (ring + neck) / 2 + Vector((0, -0.05, 0.03)), neck + Vector((0, 0, 0.04))])
     la = S.person(C.LATIFA)
-    p = S.at(0.45, 0.90)
-    la.do(1, F(S, 0.35), A.stand(p, 60, left='face', right='face'))
-    la.do(F(S, 0.45), S.N, A.stand(p, 30, left='pray_high', right='pray_high', look=(0, -25)))
-    cw = P.cow(S.at(0.57, 0.91))
-    cw.rotation_euler = (0, 0, math.radians(-70))
+    p0 = Vector(S.at(0.43, 0.835))
+    behind = Vector(cw.matrix_world @ Vector((-0.75, -0.80, 0)))      # beyond the neck, facing us
+    behind.z = 0
+    hn = S.heading_to(behind, neck)
+    la.do(1, F(S, 0.12), A.stand(p0, S.heading_to(p0, c), look=(0, 5)))
+    la.do(F(S, 0.12), F(S, 0.32), A.stand(p0, S.heading_to(p0, c), left='face', right='face', look=(0, 8)))
+    la.do(F(S, 0.32), F(S, 0.50), A.walk(p0, behind, (F(S, 0.50) - F(S, 0.32)) / S.fps, cycle=1.0))
+    la.do(F(S, 0.50), F(S, 0.62), A.stand(behind, hn, right='reach', look=(0, 14)))
+    la.do(F(S, 0.64), F(S, 0.80), A.stand(behind, hn, left='hold', right='hold', look=(0, 22)))
+    la.do(F(S, 0.82), S.N, A.stand(behind, hn, left='pray_high', right='pray_high', look=(0, -18)))
+    la.hold(F(S, 0.60), S.N, lt, 'hands', Matrix.Translation((0, -0.05, 0.02)) @ Euler((math.radians(-60), 0, 0)).to_matrix().to_4x4())
+    chatter(S, la, 0.84, 0.98, seed=39, strength=0.4)
 
 
 @shot(40)
-def s40(S):
-    S.location('L7', window=win((0, 0.52, 0.62, 2.1), (1, 0.52, 0.66, 2.3)))
+def s40(S):   # the imam reads the diary standing by the grave; a traveller beside him
+    S.location('L7f', window=win((0, 0.52, 0.64, 2.1), (1, 0.52, 0.66, 2.3)))
     im, t1 = S.person(C.IMAM), S.person(C.TRAVELER1)
-    pi, pt = S.at(0.50, 0.80), S.at(0.58, 0.80)
-    nb = P.notebook((0, 0, 0), open_=True)
-    im.do(1, F(S, 0.4), A.stand(pi, 20, left='hold', right='hold', look=(0, 20)))
-    im.do(F(S, 0.5), S.N, A.kneel(pi, 20, k=im.ch.k, left='hold', right='hold', lean=10))
-    im.hold(1, S.N, nb, 'hand.R')
-    t1.do(1, F(S, 0.45), A.stand(pt, -60))
-    t1.do(F(S, 0.5), S.N, A.bend(pt, -70, depth=0.4, left='give', right='give'))
-    P.mound(S.at(*GRAVE), 2.3, 80)
+    pi, pt = S.at(0.48, 0.755), S.at(0.565, 0.745)
+    bk, cov, lv = P.book((0, 0, 0), leaves=2)
+    P.turn(cov, 1, 2)
+    hi = S.heading_to(pi, S.at(0.5, 0.95))
+    im.do(1, S.N, A.gesture(A.stand(pi, hi, left='book', right='book', look=(0, 26)),
+                            lambda q, t: q.add('forearm.R', x=12 * max(0.0, math.sin(t * 1.3)) ** 6)))
+    im.hold(1, S.N, bk, 'hands', diary_in_hands(45))
+    P.turn(lv[0], F(S, 0.55), F(S, 0.66))
+    t1.do(1, S.N, A.stand(pt, S.heading_to(pt, pi), left='pray', right='pray', look=(0, 14)))
+    chatter(S, im, 0.1, 0.5, seed=40, strength=0.35)
 
 
 @shot(41)
-def s41(S):   # memory: Murod throws a stone, Wali is hit
-    S.location('L2', grade='memory').watch(0.52, 0.84, 1.0, 2.0, 2.1)
+def s41(S):   # memory: Murod throws a small stone; it hits Wali on the head
+    pm, pw = (0.44, 0.88), (0.60, 0.80)
+    S.location('L2', grade='memory', window=win((0, 0.52, 0.78, 1.95), (0.40, 0.52, 0.78, 2.0),
+                                                 (0.58, 0.59, 0.72, 2.7), (1, 0.59, 0.72, 2.8)))
     mu, w = S.person(C.MUROD), S.person(C.WALI)
-    pm, pw = S.at(0.44, 0.88), S.at(0.60, 0.80)
-    st = P.stone((0, 0, 0), 0.04)
-    mu.do(1, F(S, 0.25), A.stand(pm, 60, right='up'))
-    mu.do(F(S, 0.3), S.N, A.stand(pm, 60, right='point'))
+    Pm, Pw = Vector(S.at(*pm)), Vector(S.at(*pw))
+    t_wind, t_rel = 0.26 * S.seconds, 0.36 * S.seconds
+    flight = 0.42
+    t_hit = t_rel + flight
+    mu.do(1, S.N, A.throw(Pm, S.heading_to(Pm, Pw), t_wind, t_rel))
     w.ch.add_sack('L')
-    w.do(1, F(S, 0.45), A.stand(pw, -40, old=True, left='sack'))
-    w.do(F(S, 0.5), S.N, A.stand(pw, -40, old=True, left='sack', right='face', look=(0, 10)))
-    mu.hold(1, F(S, 0.32), st, 'hand.R')
-    a = S.at(0.60, 0.80, 1.55)
-    for f, loc in ((F(S, 0.33), None), (F(S, 0.46), a), (S.N, (a[0], a[1] - 0.4, 0.05))):
-        if loc is None:
-            continue
-        st.location = loc
-        st.keyframe_insert('location', frame=f)
+    w.do(1, S.N, A.hit_react(Pw, S.heading_to(Pw, Pm) + 25, t_hit, old=True, left='sack'))
+    st = P.stone((0, 0, 0), 0.042)
+    burst = P.burst((0, 0, -5))
+    f_rel = int(t_rel * S.fps)
+    mu.hold(1, f_rel, st, 'hand.R')
+
+    def fly():
+        sc = S.sc
+        sc.frame_set(f_rel)
+        a = A._hand_tip(mu.ch.arm, 'R')
+        fh = int(t_hit * S.fps)
+        sc.frame_set(fh)
+        hb = w.ch.arm.pose.bones['head']
+        b = (w.ch.arm.matrix_world @ hb.matrix) @ Vector((0, hb.length * 0.75, 0))
+        land = Vector((b.x - 0.35, b.y - 0.45, 0.03))
+        for f in range(f_rel + 1, S.N + 1):
+            t = f / S.fps
+            if t <= t_hit:
+                u = (t - t_rel) / flight
+                q = a.lerp(b, u)
+                q.z += 0.55 * math.sin(math.pi * u)
+            else:
+                u = min(1.0, (t - t_hit) / 0.45)
+                q = b.lerp(land, u)
+                q.z = b.z + (land.z - b.z) * u * u + 0.15 * math.sin(math.pi * u)
+            st.location = q
+            st.keyframe_insert('location', frame=f)
+            k = (t - t_hit) / 0.28                      # the hit: a quick white flash
+            burst.location = b if 0 <= k <= 1 else (0, 0, -5)
+            sc_ = 0.05 + 0.3 * math.sin(math.pi * min(1.0, max(0.0, k)))
+            burst.scale = (sc_, sc_, sc_)
+            burst.keyframe_insert('location', frame=f)
+            burst.keyframe_insert('scale', frame=f)
+    S.after.append(fly)
 
 
 @shot(42)
@@ -644,79 +834,81 @@ def s42(S):   # night memory in the poor room: thankful prayer with a bandaged h
 
 @shot(43)
 def s43(S):
-    S.location('L7', blur=2.0).framing(0.55, 0.76, 1.62, 0.6, 0.78)
+    S.location('L7f', blur=2.0).framing(0.55, 0.76, 1.62, 0.6, 0.78)
     d = S.person(C.DERVISH)
     d.do(1, S.N, A.stand(S.at(0.55, 0.76), 0, old=True, right='hold', look=(0, -30)))
 
 
 @shot(44)
-def s44(S):   # memory, dawn: bread on the dervish's doorstep
-    S.location('L8', grade='memory', window=win((0, 0.36, 0.70, 1.7), (1, 0.40, 0.70, 1.8)))
+def s44(S):   # memory, dawn: a small loaf left on the dervish's doorstep
+    S.location('L8n', grade='memory', window=win((0, 0.38, 0.72, 1.9), (1, 0.40, 0.72, 2.0)))
     w = S.person(C.WALI)
-    door, away = S.at(0.33, 0.86), S.at(0.62, 0.84)
+    step = S.at(0.335, 0.862, 0.15, free=True)
+    a, stop = S.at(0.62, 0.86), Vector(S.at(0.415, 0.878))
     br = P.bread((0, 0, 0))
-    w.do(1, F(S, 0.2), A.stand(door, 170, old=True, right='hold'))
-    w.do(F(S, 0.25), F(S, 0.45), A.bend(door, 170, depth=0.8, old=True))
-    w.do(F(S, 0.5), S.N, A.walk(door, away, (S.N - F(S, 0.5)) / S.fps, cycle=1.3, old=True))
-    w.hold(1, F(S, 0.42), br, 'hand.R')
+    br.scale = (0.7, 0.7, 0.7); P._bake(br)
+    tw = 0.38
+    w.do(1, F(S, tw), A.walk(a, stop, F(S, tw) / S.fps, cycle=1.3, old=True, right='hold'))
+    w.do(F(S, tw), F(S, 0.72), A.put_down(stop, -92, 1.2, 2.7, depth=0.8, old=True, before='hold',
+                                          after='down', left='down'))
+    w.do(F(S, 0.74), S.N, A.walk(stop, a, (S.N - F(S, 0.74)) / S.fps, cycle=1.3, old=True, keep='start'))
+    w.hold(1, F(S, tw) + int(1.35 * S.fps), br, 'hand.R', None)
+    A.place(br, step, settle=0.2)
 
 
 @shot(45)
 def s45(S):
-    S.location('L7', window=win((0, 0.6, 0.55, 1.3), (1, 0.62, 0.52, 1.45)))
+    S.location('L7f', window=win((0, 0.6, 0.55, 1.3), (1, 0.62, 0.52, 1.45)))
     d = S.person(C.DERVISH)
-    a, z = S.at(0.60, 0.76), S.at(0.80, 0.60)
+    a, z = S.at(0.62, 0.74), S.at(0.80, 0.60)
     stf = P.staff((0, 0, 0), h=1.6)
-    d.do(1, S.N, A.walk(a, z, S.seconds, cycle=1.6, old=True, right='hold'))
+    d.do(1, S.N, A.walk(a, z, S.seconds, cycle=1.6, old=True, right='hold', keep='start'))
     from mathutils import Matrix
     d.hold(1, S.N, stf, 'hand.R', Matrix.Translation((0, 0.05, -0.9)))
-    mourners(S, [C.IMAM, C.TRAVELER1, C.SHEPHERD], [(0.30, 0.84), (0.37, 0.86), (0.44, 0.88)], heading=150,
+    mourners(S, [C.IMAM, C.TRAVELER1, C.SHEPHERD], [(0.36, 0.82), (0.42, 0.86), (0.48, 0.90)], heading=150,
              left='down')
-    P.mound(S.at(*GRAVE), 2.3, 80)
 
 
 @shot(46)
 def s46(S):
-    S.location('L7', window=win((0, 0.30, 0.66, 2.0), (1, 0.30, 0.66, 2.1)))
+    S.location('L7f', window=win((0, 0.30, 0.66, 2.0), (1, 0.30, 0.66, 2.1)))
     wd, la, yu = S.person(C.WIDOW), S.person(C.LATIFA), S.person(C.YUSUF_ADULT)
     wd.do(1, S.N, A.stand(S.at(0.26, 0.84), 20, right='face', left='down'))
     la.do(1, S.N, A.stand(S.at(0.32, 0.84), 0, left='face', right='face', look=(0, 15)))
     yu.do(1, S.N, A.stand(S.at(0.38, 0.83), -15, left='hold', look=(0, 10)))
-    nb = P.notebook((0, 0, 0))
-    yu.hold(1, S.N, nb, 'hand.L')
+    bk, cov, lv = P.book((0, 0, 0), leaves=1)
+    from mathutils import Matrix
+    yu.hold(1, S.N, bk, 'hand.L', Matrix.Translation((0.0, 0.02, 0.0)))
 
 
 @shot(47)
 def s47(S):
-    S.location('L7', window=win((0, 0.45, 0.60, 1.25), (1, 0.45, 0.62, 1.4)))
+    S.location('L7f', window=win((0, 0.45, 0.60, 1.25), (1, 0.45, 0.62, 1.4)))
     r = random.Random(47)
     for i in range(14):
         sp = C.villager(90 + i, female=(i % 3 == 0))
         a = S.person(sp)
         ang = r.uniform(0.2, 2.9)
-        u = 0.56 + 0.24 * math.cos(ang) * r.uniform(0.8, 1.1)
-        v = 0.78 - 0.07 * math.sin(ang) * r.uniform(0.8, 1.1)
+        u = 0.57 + 0.26 * math.cos(ang) * r.uniform(0.85, 1.1)
+        v = 0.76 - 0.06 * math.sin(ang) * r.uniform(0.8, 1.1)
         p = S.at(u, v)
-        a.do(1, S.N, A.stand(p, S.heading_to(p, S.at(*GRAVE)), left='face' if i % 3 == 0 else 'down',
+        a.do(1, S.N, A.stand(p, S.heading_to(p, S.at(*MOUND)), left='face' if i % 3 == 0 else 'down',
                              look=(0, 18)))
     mu = S.person(C.MUROD)
-    mu.do(1, S.N, A.gesture(A.kneel(S.at(0.56, 0.93), 180, k=mu.ch.k, sit_back=True, left='face', right='face'),
+    mu.do(1, S.N, A.gesture(A.kneel(S.at(0.57, 0.90), 180, k=mu.ch.k, sit_back=True, left='face', right='face'),
                             A.body_beats('spine', 5, 0, seed=56, every=(0.9, 1.8), length=(0.5, 0.8))))
-    P.mound(S.at(*GRAVE), 2.3, 80)
 
 
 @shot(48)
-def s48(S):   # the last page: a dried rose petal
-    S.location('L7', blur=4.0).framing(0.50, 0.80, 1.70, 0.30, 0.66)
+def s48(S):   # the last page: a rose drawn on it - the camera looks at the page
+    S.location('L7f', blur=4.0).framing(0.50, 0.80, 1.70, 0.30, 0.665, push=1.4)
     im = S.person(C.IMAM)
     p = S.at(0.50, 0.80)
-    im.do(1, S.N, A.stand(p, 0, left='hold', right='hold', look=(0, 25)))
-    nb = P.notebook((0, 0, 0), open_=True)
-    rs = P.rose((0, 0, 0), dried=True)
-    from mathutils import Matrix, Euler
-    m = Matrix.Translation((-0.1, 0.1, 0.05)) @ Euler((1.3, 0, 0)).to_matrix().to_4x4()
-    im.hold(1, S.N, nb, 'hand.R', m)
-    im.hold(1, S.N, rs, 'hand.R', m @ Matrix.Translation((0.05, 0, 0.02)) @ Euler((1.57, 0, 0.5)).to_matrix().to_4x4())
+    im.do(1, S.N, A.stand(p, 0, left='book', right='book', look=(0, 30)))
+    bk, cov, lv = P.book((0, 0, 0), leaves=1, right_page='page_rose.png', name='lastpage')
+    P.turn(cov, 1, 2)
+    im.hold(1, S.N, bk, 'hands', diary_in_hands(-48))
+    P.turn(lv[0], F(S, 0.15), F(S, 0.32))
 
 
 @shot(49)
