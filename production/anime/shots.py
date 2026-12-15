@@ -900,15 +900,32 @@ def s47(S):
 
 
 @shot(48)
-def s48(S):   # the last page: a rose drawn on it - the camera looks at the page
-    S.location('L7f', blur=4.0).framing(0.50, 0.80, 1.70, 0.30, 0.665, push=1.4)
+def s48(S):   # the last page: over the imam's shoulder we look down at the page with the drawn rose
+    S.location('L7f', blur=7.0, window=win((0, 0.50, 0.93, 4.0), (1, 0.50, 0.93, 4.2)))
     im = S.person(C.IMAM)
     p = S.at(0.50, 0.80)
-    im.do(1, S.N, A.stand(p, 0, left='book', right='book', look=(0, 30)))
+    im.do(1, S.N, A.stand(p, 0, left='book', right='book', look=(0, 32)))
     bk, cov, lv = P.book((0, 0, 0), leaves=1, right_page='page_rose.png', name='lastpage')
     P.turn(cov, 1, 2)
-    im.hold(1, S.N, bk, 'hands', diary_in_hands(-48))
-    P.turn(lv[0], F(S, 0.15), F(S, 0.32))
+    im.hold(1, S.N, bk, 'hands', diary_in_hands(42))
+    P.turn(lv[0], F(S, 0.12), F(S, 0.30))
+
+    def over_shoulder(cam, cd):
+        sc = S.sc
+        cd.lens = 32
+        for f in range(1, S.N + 1, 3):
+            sc.frame_set(f)
+            hb = im.ch.arm.pose.bones['head']
+            head = (im.ch.arm.matrix_world @ hb.matrix) @ Vector((0, hb.length * 0.5, 0))
+            look = bk.matrix_world @ Vector((0.0, 0.0, 0.02))
+            u = (f - 1) / max(1, S.N - 1)
+            push = 1.0 - 0.18 * A._smoother(u)            # a slow push towards the page
+            eye = look + (head + Vector((0.55, 0.22, 0.50)) - look) * push
+            cam.location = eye
+            cam.rotation_euler = (look - eye).to_track_quat('-Z', 'Y').to_euler()
+            cam.keyframe_insert('location', frame=f)
+            cam.keyframe_insert('rotation_euler', frame=f)
+    S.cam_custom = over_shoulder
 
 
 @shot(49)

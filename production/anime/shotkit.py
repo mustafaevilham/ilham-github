@@ -173,6 +173,10 @@ class Shot:
             cd.keyframe_insert('lens', frame=f)
             cd.keyframe_insert('shift_x', frame=f)
             cd.keyframe_insert('shift_y', frame=f)
+        if getattr(self, 'cam_custom', None):     # a free 3D camera (over the shoulder ...)
+            cd.animation_data_clear()
+            cd.shift_x = cd.shift_y = 0.0
+            self.cam_custom(cam, cd)
 
     def window_at(self, t):
         w = self.window
